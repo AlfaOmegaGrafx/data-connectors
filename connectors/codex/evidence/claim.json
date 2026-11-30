@@ -1,8 +1,8 @@
 {
   "schema": "pdpp.connector-claim/1",
   "connector": "codex",
-  "captured_at": "2026-11-30T02:15:13.632Z",
-  "verified_at": "2026-11-30T02:15:13.955Z",
+  "captured_at": "2026-11-30T22:32:34.523Z",
+  "verified_at": "2026-11-30T22:32:34.880Z",
   "claim": "diagnostic_replay",
   "limitations": [
     "network isolation: process-local only - descendant escape not excluded",
@@ -14,11 +14,11 @@
     "recorded-http"
   ],
   "captured_with": {
-    "source_digest": "f96b5c163eed61c4dccb90392565f77d29340f5512051d62806379f845c2a52b",
+    "source_digest": "0d27a442878d6a9587a4318e8e1a056626a496540064b5b193b6f622b907cc8e",
     "declaration_digest": "efd421e06bb60ceb2340f8495692fb46c858a5d9debc62c48d808928ae089390"
   },
   "verified_subject": {
-    "source_digest": "f96b5c163eed61c4dccb90392565f77d29340f5512051d62806379f845c2a52b",
+    "source_digest": "0d27a442878d6a9587a4318e8e1a056626a496540064b5b193b6f622b907cc8e",
     "declaration_digest": "efd421e06bb60ceb2340f8495692fb46c858a5d9debc62c48d808928ae089390"
   },
   "scenario_path": "codex.scenario.json",

@@ -48,6 +48,7 @@
  */
 
 import { join } from "node:path";
+import { driveLocalFiles, LOCAL_REQUIRED_STREAMS } from "./local-files-driver.ts";
 import type { EmittedMessage } from "@pdpp/connector-protocol";
 import { REDDIT_JSON_ORIGIN } from "../../packages/polyfill-connectors/src/auto-login/reddit.ts";
 import {
@@ -1241,6 +1242,14 @@ export interface ConnectorDriver {
 }
 
 export const CONNECTOR_DRIVERS: Record<string, ConnectorDriver> = {
+	claude_code: {
+		coveredStreams: LOCAL_REQUIRED_STREAMS.claude_code,
+		run: () => driveLocalFiles("claude_code"),
+	},
+	codex: {
+		coveredStreams: LOCAL_REQUIRED_STREAMS.codex,
+		run: () => driveLocalFiles("codex"),
+	},
 	readwise: {
 		coveredStreams: ["books", "highlights"],
 		run: async () =>
@@ -1350,21 +1359,6 @@ export const KNOWN_UNEXERCISED_COVERAGE: ReadonlySet<string> = new Set([
 	"chatgpt.shared_conversations",
 	"chatgpt.messages",
 	"chatgpt.custom_instructions",
-	// Local-device collectors — filesystem rollout scan, no comparable HTTP/
-	// browser boundary this gate's driver shapes cover yet.
-	"claude_code.sessions",
-	"claude_code.messages",
-	"claude_code.attachments",
-	"claude_code.memory_notes",
-	"claude_code.skills",
-	"claude_code.slash_commands",
-	"claude_code.usage",
-	"codex.sessions",
-	"codex.messages",
-	"codex.function_calls",
-	"codex.rules",
-	"codex.prompts",
-	"codex.skills",
 	// DoorDash (browser + auth-walled). A live session reached authenticated
 	// order data on 2026-09-22 (cut-doordash-live lane report) — the fixture
 	// data needed to build a driver now exists — but no conformance driver
