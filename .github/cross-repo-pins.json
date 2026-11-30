@@ -11,8 +11,8 @@
     "pdpp": {
       "owner": "PDP-Connect",
       "repo": "pdpp",
-      "sha": "fc500a069e21816ed8b17d4c43887b6021728f40",
-      "note": "Supersedes pinned SHA 541ebc38f0794d5c7c2d09198a978471dd61733e with fc500a069e21816ed8b17d4c43887b6021728f40 on main. This pin backs drift jobs (d) reference-contract."
+      "sha": "e33fceec8be4e3ea85f593cc66c7f5df46dfdc3a",
+      "note": "Terminal commit canonicalization v2; merge pdpp first, then repin to the merged revision if the merge changes its SHA. This pin backs drift job (d) reference-contract."
     }
   }
 }

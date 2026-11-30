@@ -59,7 +59,7 @@ rejected outright rather than treated as a partial win.
 
   | Stand-in file | Source path | Source commit |
   |---|---|---|
-  | `common/index.ts` | `packages/reference-contract/src/common/terminal-run-commit.ts` | `8d42fe86eb6bac6cf266b37c451f8b9909539b6e` (`PDP-Connect/pdpp`, PR #238 head; resynced 2026-08-31 for a comment-only change — the connector-id-canonicalization warning documented in the source, no behavior change) |
+  | `common/index.ts` | `packages/reference-contract/src/common/terminal-run-commit.ts` | `e33fceec8be4e3ea85f593cc66c7f5df46dfdc3a` (`PDP-Connect/pdpp`, terminal commit canonicalization v2; version 1 locale ordering preserved) |
   | `evidence/coherence.ts` | `packages/reference-contract/src/evidence/coherence.ts` | `27f6eb6a6fae671a04835c145e869efa8d457c9f` (`PDP-Connect/pdpp`, branch `manifest-reconciliation`) |
   | `evidence/collection-scope.ts` | `packages/reference-contract/src/evidence/collection-scope.ts` | `27f6eb6a6fae671a04835c145e869efa8d457c9f` |
   | `evidence/index.ts` | hand-written barrel, not copied from the real package | n/a |
