@@ -59,7 +59,7 @@ rejected outright rather than treated as a partial win.
 
   | Stand-in file | Source path | Source commit |
   |---|---|---|
-  | `common/index.ts` | `packages/reference-contract/src/common/terminal-run-commit.ts` | `276a9ded0a3ae7e9667b6147c0299a732728ac8a` (`PDP-Connect/pdpp`, locale-independent terminal commit stream ordering in version 1) |
+  | `common/index.ts` | `packages/reference-contract/src/common/terminal-run-commit.ts` | `24e26d2b092d7e45627e366abb4c6c7f20dacabc` (`PDP-Connect/pdpp`, locale-independent terminal commit stream ordering in version 1) |
   | `evidence/coherence.ts` | `packages/reference-contract/src/evidence/coherence.ts` | `27f6eb6a6fae671a04835c145e869efa8d457c9f` (`PDP-Connect/pdpp`, branch `manifest-reconciliation`) |
   | `evidence/collection-scope.ts` | `packages/reference-contract/src/evidence/collection-scope.ts` | `27f6eb6a6fae671a04835c145e869efa8d457c9f` |
   | `evidence/index.ts` | hand-written barrel, not copied from the real package | n/a |
@@ -81,7 +81,7 @@ rejected outright rather than treated as a partial win.
   `package-lock.json` once installed):
 
   ```
-  001985f095f5181236788735310e26186a21ca0c586e537aeaed0a6c3f437e4a  pdpp-reference-contract-0.0.1.tgz
+  5a23c34230451ca6cd38e08bd2a660149abbe99172ad19d910435d0db10784e1  pdpp-reference-contract-0.0.1.tgz
   ```
 
   (`pdpp-reference-contract-0.0.1.tgz`'s digest changed from the prior `5c9168ad...` when the
