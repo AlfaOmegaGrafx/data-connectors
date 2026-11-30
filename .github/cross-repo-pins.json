@@ -11,8 +11,8 @@
     "pdpp": {
       "owner": "PDP-Connect",
       "repo": "pdpp",
-      "sha": "e33fceec8be4e3ea85f593cc66c7f5df46dfdc3a",
-      "note": "Terminal commit canonicalization v2; merge pdpp first, then repin to the merged revision if the merge changes its SHA. This pin backs drift job (d) reference-contract."
+      "sha": "276a9ded0a3ae7e9667b6147c0299a732728ac8a",
+      "note": "Locale-independent terminal commit stream ordering in version 1. This pin backs drift job (d) reference-contract."
     }
   }
 }
