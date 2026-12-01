@@ -10,7 +10,11 @@ import test from "node:test";
 const CONNECTORS = ["character_ai", "chase"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "chase/accounts": "An account inventory and measured balance date, not a transaction.",
+  "chase/statements": "Chase's statement delivery date is when the bank published the document, not a customer action.",
+  "chase/balances": "An as-of balance measurement, not an action by the account holder."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

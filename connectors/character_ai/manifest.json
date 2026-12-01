@@ -83,7 +83,8 @@
 					},
 					"create_time": {
 						"type": "string",
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"last_interaction_time": {
 						"type": ["string", "null"],

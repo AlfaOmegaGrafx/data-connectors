@@ -327,7 +327,8 @@
 					},
 					"activity_date": {
 						"type": "string",
-						"format": "date"
+						"format": "date",
+						"x_pdpp_role": "event-time"
 					},
 					"posted_date": {
 						"type": ["string", "null"],
