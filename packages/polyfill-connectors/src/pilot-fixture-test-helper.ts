@@ -30,8 +30,7 @@ import type { ValidateRecord } from "./connector-runtime.ts";
 const JSONL_EXT_RE = /\.jsonl$/;
 
 export interface PilotFixtureTestArgs {
-	/** Connector directory name under `connectors/` (also matches the
-	 *  `fixtures/<connector>/` directory). */
+	/** Connector directory name under `connectors/`; fixtures live below it. */
 	connector: string;
 	/** Pilot fixtures lock record shape only; behavioral evidence belongs in focused connector tests. */
 	evidence?: "shape-only";

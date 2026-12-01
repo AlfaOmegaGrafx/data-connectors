@@ -23,7 +23,6 @@ export const CONTRIBUTOR_DOCS = [
 	"TESTING.md",
 	"docs/add-a-connector-to-mobile.md",
 	"docs/publishing.md",
-	"docs/agent-access.md",
 	`${pkg}/AGENTS.md`,
 	`${pkg}/CONNECTOR-CHECKLIST.md`,
 	`${pkg}/README.md`,

@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * `conformance <connector>` — the one command a connector author runs to
- * find out whether their connector is ready for review.
+ * `conformance <connector>` — report a connector's mechanical conformance
+ * and unresolved review requirements. Maintenance with inherited gaps uses
+ * the separate base/head review in AUTHORING.md.
  *
  * Steps:
  *
@@ -25,12 +26,13 @@
  *
  * HONESTY CONTRACT:
  *   - A check that cannot run reports UNKNOWN. It never becomes a PASS.
- *   - ADVISORY steps print, they do not fail: each is a decision for the
- *     author, and some do not apply to every connector.
+ *   - required_for_review decides whether a finding blocks conformance.
+ *     An advisory checker (such as mock mutation) can be required by a tier.
+ *     Optional weaknesses still print as gaps, never as passes.
  *   - Passing every step means "nothing mechanical is wrong". It does NOT
  *     mean the connector works against a real account. The evidence step
- *     says whether the author recorded such a run; a reviewer still reads
- *     the PR (CONNECTOR-REVIEW.md).
+ *     describes the bound claim and its limitations; a reviewer separately
+ *     assesses real-account evidence (CONNECTOR-REVIEW.md).
  *
  * Usage (from the repository root):
  *   npm run conformance -- <connector>
@@ -314,12 +316,10 @@ function baseManifest(connector: string):
 			encoding: "utf8",
 			stdio: "pipe",
 		});
-	const refs = [
-		process.env.CONFORMANCE_BASE_REF,
-		"upstream/main",
-		"origin/main",
-		"main",
-	].filter((ref): ref is string => Boolean(ref));
+	const explicitBase = process.env.CONFORMANCE_BASE_REF;
+	const refs = explicitBase
+		? [explicitBase]
+		: ["upstream/main", "origin/main", "main"];
 	for (const ref of refs) {
 		let revision: string;
 		try {
@@ -496,6 +496,14 @@ function reportSubject(connector: string) {
 	};
 }
 
+type ReviewFinding = Step & { required_for_review: boolean };
+
+function requiredReviewGaps(steps: readonly ReviewFinding[]): ReviewFinding[] {
+	return steps.filter(
+		(step) => step.required_for_review && step.verdict !== "PASS",
+	);
+}
+
 export function jsonReport(
 	connector: string,
 	staticOnly: boolean,
@@ -543,6 +551,17 @@ export function jsonReport(
 			noHttpExemption: Boolean(noHttpReason),
 		}),
 	}));
+	if (!baseline && (tier === "preview" || tier === "supported")) {
+		findings.push({
+			name: "base context",
+			verdict: "UNKNOWN",
+			detail:
+				"base revision is unavailable; tier-dependent legacy requirements cannot be established",
+			nextAction:
+				"fetch the intended base and set CONFORMANCE_BASE_REF to its commit SHA; an invalid explicit ref is not replaced by a different branch",
+			required_for_review: true,
+		});
+	}
 
 	return {
 		schema: "pdpp.conformance-report/1",
@@ -550,11 +569,7 @@ export function jsonReport(
 		connector,
 		tier,
 		mode: staticOnly ? "static" : "full",
-		review_ready:
-			!staticOnly &&
-			findings.every(
-				(step) => !step.required_for_review || step.verdict === "PASS",
-			),
+		review_ready: !staticOnly && requiredReviewGaps(findings).length === 0,
 		subject,
 		isKnownScaffold,
 		steps: findings,
@@ -606,20 +621,37 @@ function main(): void {
 				console.log(`  → ${s.nextAction}`);
 			}
 		}
-		const gaps = report.steps.filter(
-			(step) => step.required_for_review && step.verdict !== "PASS",
-		);
+		const gaps = requiredReviewGaps(report.steps);
 		if (staticOnly) {
 			console.log(
 				"\nStatic inspection only — full review readiness is not established.",
 			);
+			const failures = report.steps.filter(
+				(step) => !step.advisory && step.verdict === "FAIL",
+			);
+			if (failures.length > 0) {
+				console.log(
+					`NOT READY — ${failures.length} blocking failure(s): ${failures.map((step) => step.name).join(", ")}.`,
+				);
+			}
 		} else if (gaps.length > 0) {
 			console.log(
-				`\nNOT READY FOR REVIEW — ${gaps.map((step) => `${step.name}: ${step.verdict}`).join(", ")}.`,
+				`\nCONFORMANCE NOT PASSED — ${gaps.map((step) => `${step.name}: ${step.verdict}`).join(", ")}.`,
 			);
 		} else {
+			console.log("\nRequired review checks passed.");
+			const optionalGaps = report.steps.filter(
+				(step) =>
+					!step.required_for_review &&
+					["UNKNOWN", "WEAK", "FAIL"].includes(step.verdict),
+			);
+			if (optionalGaps.length > 0) {
+				console.log(
+					`Unresolved optional checks — ${optionalGaps.map((step) => `${step.name}: ${step.verdict}`).join(", ")}. These are gaps, not passes; disclose their reasons in the PR.`,
+				);
+			}
 			console.log(
-				"\nRequired review checks passed. Optional findings above still need their disclosed reasons; this does not establish every stream against a live account.",
+				"This does not establish every stream against a live account.",
 			);
 		}
 	}
