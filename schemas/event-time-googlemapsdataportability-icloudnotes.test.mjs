@@ -10,7 +10,11 @@ import test from "node:test";
 const CONNECTORS = ["google_maps_data_portability", "icloud_notes"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "google_maps_data_portability/archive_jobs": "The start and export timestamps are for a connector/provider archive job, not the person's Maps activity.",
+  "icloud_notes/profile": "A Notes account profile snapshot does not describe a dated user action.",
+  "icloud_notes/folders": "The folder snapshot does not provide the time of a user action."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

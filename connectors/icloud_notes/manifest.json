@@ -83,6 +83,7 @@
 		},
 		{
 			"name": "notes",
+			"consent_time_field": "created_at",
 			"description": "Notes in iCloud Notes, queried from the CloudKit private database's 'recents' search index. The legacy folder-name projection depends on the folders stream; collection fetches that dependency even when only notes are requested.",
 			"display": {
 				"label": "Your iCloud notes",
@@ -115,7 +116,8 @@
 					},
 					"created_at": {
 						"type": ["string", "null"],
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"modified_at": {
 						"type": ["string", "null"],
