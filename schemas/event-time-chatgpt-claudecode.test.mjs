@@ -11,6 +11,7 @@ const CONNECTORS = ["chatgpt", "claude_code"];
 
 /** connector/stream -> why no field records when the person did it. */
 const NO_ACTIVITY_TIME = {
+  "chatgpt/conversations": "Held: declaring this needs a new consent time field, which changes what a time-limited grant covers; waiting on that decision.",
   "chatgpt/account_plan": "Plan lifecycle is not a discrete recorded conversation activity.",
   "chatgpt/account_profile": "Account creation dates describe the profile, not an action represented by this row.",
   "chatgpt/usage_summary": "First and last activity summarize many activities, not this row's creation action.",
