@@ -124,7 +124,8 @@
 					},
 					"create_time": {
 						"type": "string",
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"text": {
 						"type": ["string", "null"],
@@ -301,7 +302,8 @@
 					},
 					"time": {
 						"type": "string",
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"title": {
 						"type": ["string", "null"],
@@ -366,7 +368,8 @@
 					},
 					"time": {
 						"type": "string",
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"title": {
 						"type": ["string", "null"],
