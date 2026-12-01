@@ -25,4 +25,6 @@ Require the named case to pass. It invokes static conformance and checks the rep
 
 ## Gotchas
 
-Static mode reads connector files. It omits the test execution and mock-mutation steps. Conformance prints gradations within a report, so read each finding as well as the exit code.
+Static mode reads connector files. It omits the test execution and mock-mutation steps and always reports `review_ready: false`, even when inspection exits 0. For review readiness, run full `npm run conformance -- <key> --json`: required `UNKNOWN`, `WEAK` or `FAIL` results make it exit nonzero. Optional findings still need their disclosed reasons; neither mode proves every stream against a live account.
+
+For an existing connector with inherited gaps, use the [base/head maintenance review](../../../../AUTHORING.md#review-an-existing-connector-with-inherited-gaps). A scoped fix can be accepted without claiming full connector conformance. Preserve both reports and the required failures; new or worsened gaps remain blockers. Merge evidence must identify a clean final head, not a dirty local report.

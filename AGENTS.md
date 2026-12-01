@@ -17,7 +17,7 @@ The organization's [CONTRIBUTING.md](https://github.com/PDP-Connect/.github/blob
 
 ### Connectors
 
-1. To build or change a connector, follow [AUTHORING.md](AUTHORING.md) in order. Before the PR, `npm run conformance -- <key>` prints no `✖` line, and no `?` line except the one AUTHORING.md allows.
+1. To build or change a connector, follow [AUTHORING.md](AUTHORING.md) in order. Run full `npm run conformance -- <key> --json` at the start and on the final source. Required gaps fail conformance; do not describe them as a pass. For maintenance with inherited gaps, use [base/head review](AUTHORING.md#review-an-existing-connector-with-inherited-gaps), not a blanket `review_ready: true` merge rule. Static summaries and green CI cannot replace the full report.
 2. To review a connector PR, follow [CONNECTOR-REVIEW.md](CONNECTOR-REVIEW.md).
 3. The rules for runtime, schemas and capture are in [the authoring guide](packages/polyfill-connectors/docs/connector-authoring-guide.md).
 4. Never commit a recording. `packages/polyfill-connectors/runs/`, HAR files and browser storage state hold account data and live session credentials. From a run, commit only `connectors/<key>/evidence/claim.json`.
