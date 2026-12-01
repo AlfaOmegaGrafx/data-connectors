@@ -10,7 +10,17 @@ import test from "node:test";
 const CONNECTORS = ["github", "gmail"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  // Daily sampled counts; observed_on is the day the connector sampled the
+  // counts, not a day the user did anything.
+  "github/user_stats": "Daily sampled follower/repo counts; observed_on is the day the connector sampled the counts, not a day the user did anything.",
+  // A curated pin list with no timestamp; nothing records when a repo was pinned.
+  "github/pinned_repositories": "A curated pin list with no timestamp; no field records when the user pinned a repository.",
+  // A membership list with no timestamp; nothing records when the user joined.
+  "github/organizations": "Membership list with no timestamp; no field records when the user joined an organization.",
+  // A mailbox label list with no timestamp; nothing records when a label was created.
+  "gmail/labels": "A mailbox label list with no timestamp; no field records when a label was created.",
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

@@ -349,7 +349,7 @@
 			},
 			"primary_key": ["id"],
 			"cursor_field": "last_message_date",
-			"consent_time_field": "first_message_date",
+			"consent_time_field": "last_message_date",
 			"selection": {
 				"fields": true,
 				"resources": true
@@ -442,7 +442,8 @@
 					},
 					"message_received_at": {
 						"type": ["string", "null"],
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"body_text": {
 						"type": ["string", "null"],
@@ -546,7 +547,8 @@
 					},
 					"message_received_at": {
 						"type": "string",
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"blob_ref": {
 						"type": ["object", "null"],
