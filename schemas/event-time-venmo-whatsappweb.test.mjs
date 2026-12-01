@@ -10,7 +10,12 @@ import test from "node:test";
 const CONNECTORS = ["venmo", "whatsapp_web"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "venmo/profile": "The account join date describes the profile, not a transaction or new activity.",
+  "venmo/friends": "A friend's account join date is not when the owner added that friend.",
+  "whatsapp_web/contacts": "Contacts are a snapshot and have no event date for an owner action.",
+  "whatsapp_web/groups": "Group metadata describes when the group was created, not when this owner joined or took part."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 
