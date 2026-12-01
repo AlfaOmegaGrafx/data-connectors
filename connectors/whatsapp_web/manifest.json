@@ -385,8 +385,7 @@
 					"created_at": {
 						"type": ["string", "null"],
 						"format": "date-time",
-						"description": "The time the group was created.",
-						"x_pdpp_role": "event-time"
+						"description": "The time the group was created."
 					},
 					"owner": {
 						"type": ["string", "null"],

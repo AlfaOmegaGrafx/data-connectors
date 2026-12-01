@@ -126,8 +126,7 @@
 					"date": {
 						"type": ["string", "null"],
 						"format": "date-time",
-						"x_pdpp_type": "timestamp",
-						"x_pdpp_role": "event-time"
+						"x_pdpp_type": "timestamp"
 					},
 					"received_at": {
 						"type": "string",
