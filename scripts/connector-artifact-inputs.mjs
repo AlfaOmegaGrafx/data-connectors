@@ -173,6 +173,8 @@ const SCRIPT_FREE_INPUTS = new Set(["package.json", `${PACKAGE_ROOT}/package.jso
 function artifactInputContent(path, content) {
   // devOptional alone can also be an optional production dependency.
   if (content !== null && (path === "package-lock.json" || path === `${PACKAGE_ROOT}/package-lock.json`)) {
+    // Empty lockfiles have no entries to project; preserve their raw identity.
+    if (content.length === 0) return content;
     const lockfile = JSON.parse(content.toString("utf8"));
     const packages = Object.entries(lockfile.packages ?? {})
       .filter(([, entry]) => entry.dev !== true)
