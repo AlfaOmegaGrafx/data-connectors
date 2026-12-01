@@ -140,8 +140,7 @@
 					},
 					"observed_on": {
 						"type": "string",
-						"format": "date",
-						"x_pdpp_role": "event-time"
+						"format": "date"
 					},
 					"balance_cents": {
 						"x_pdpp_type": "currency_minor_units",
@@ -558,8 +557,7 @@
 					},
 					"observed_on": {
 						"type": "string",
-						"format": "date",
-						"x_pdpp_role": "event-time"
+						"format": "date"
 					},
 					"current_balance_cents": {
 						"x_pdpp_type": "currency_minor_units",

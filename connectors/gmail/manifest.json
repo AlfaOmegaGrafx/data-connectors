@@ -349,7 +349,7 @@
 			},
 			"primary_key": ["id"],
 			"cursor_field": "last_message_date",
-			"consent_time_field": "last_message_date",
+			"consent_time_field": "first_message_date",
 			"selection": {
 				"fields": true,
 				"resources": true

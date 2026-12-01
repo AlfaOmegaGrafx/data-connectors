@@ -11,6 +11,8 @@ const CONNECTORS = ["tiktok", "usaa"];
 
 /** connector/stream -> why no field records when the person did it. */
 const NO_ACTIVITY_TIME = {
+  "usaa/account_stats": "Daily sampled balances; observed_on is the day the connector sampled, not a day the person acted.",
+  "usaa/credit_card_billing_stats": "Daily sampled billing figures; observed_on is the day the connector sampled, not a day the person acted.",
   "tiktok/profile": "Account creation belongs to a profile snapshot, not a new recorded activity.",
   "tiktok/likes": "The saved field dates creation of the video, not when the owner liked it.",
   "tiktok/favorites": "The saved field dates creation of the video, not when the owner saved it.",

@@ -11,6 +11,8 @@ const CONNECTORS = ["github", "gmail"];
 
 /** connector/stream -> why no field records when the person did it. */
 const NO_ACTIVITY_TIME = {
+  "github/user": "Account creation time is a profile fact, not something the person did or received that day.",
+  "gmail/threads": "Held: declaring this needs a new consent time field, which changes what a time-limited grant covers; waiting on that decision.",
   // Daily sampled counts; observed_on is the day the connector sampled the
   // counts, not a day the user did anything.
   "github/user_stats": "Daily sampled follower/repo counts; observed_on is the day the connector sampled the counts, not a day the user did anything.",

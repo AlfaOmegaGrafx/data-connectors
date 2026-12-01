@@ -11,6 +11,7 @@ const CONNECTORS = ["google_maps_data_portability", "icloud_notes"];
 
 /** connector/stream -> why no field records when the person did it. */
 const NO_ACTIVITY_TIME = {
+  "icloud_notes/notes": "Held: declaring this needs a new consent time field, which changes what a time-limited grant covers; waiting on that decision.",
   "google_maps_data_portability/archive_jobs": "The start and export timestamps are for a connector/provider archive job, not the person's Maps activity.",
   "icloud_notes/profile": "A Notes account profile snapshot does not describe a dated user action.",
   "icloud_notes/folders": "The folder snapshot does not provide the time of a user action."
