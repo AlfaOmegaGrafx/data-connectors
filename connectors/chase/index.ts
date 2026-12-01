@@ -2140,14 +2140,17 @@ export async function emitTransactionsStateIfAny(
 /**
  * Emit the per-run DETAIL_COVERAGE for the account -> balances detail
  * fan-out, using the same `AccountDetailOutcome[]` as
- * `emitTransactionsDetailCoverage` — both
- * ride the same per-account QFX pass, so a `hydrated` account (balance
- * emitted, or QFX parsed with no balance block per `extractBalance`'s null
- * path — rare but possible) or a `no_activity` account (Chase's no-activity
- * confirmation page never serves a QFX response, so there is no
- * LEDGERBAL/AVAILBAL block to read this run, regardless of prior runs) are
- * both real coverage of this run's balance pass, never a gap. Only a `gap`
- * (transient QFX failure) is unaccounted.
+ * `emitTransactionsDetailCoverage` — both ride the same per-account QFX pass,
+ * so a `hydrated` account (balance emitted, or QFX parsed with no balance
+ * block per `extractBalance`'s null path — rare but possible) or a
+ * `no_activity` account (Chase's no-activity confirmation page never serves a
+ * QFX response, so there is no LEDGERBAL/AVAILBAL block to read this run,
+ * regardless of prior runs) are both real coverage of this run's balance pass,
+ * never a gap. A `gap` outcome with `balanceEmitted: true` (usable balance
+ * emitted despite transaction debt) counts as `hydrated`, a `gap` with
+ * `balanceEmitted: false` (parsed balance rejected at emit) stays
+ * `unaccounted` without claiming a transport gap, and a transient QFX failure
+ * (`balanceEmitted: undefined`) lands in `gap_keys`.
  *
  * Only emitted when balances and accounts are both in scope. Unlike
  * `emitTransactionsDetailCoverage`, this does NOT require `wantsTransactions`:
@@ -2156,10 +2159,10 @@ export async function emitTransactionsStateIfAny(
  * balances coverage independent of transactions.
  *
  * Deliberately does NOT suppress on `outcomes.length === 0` — see
- * `runTransactionsAndBalances`'s doc comment
- * for why an empty `outcomes` here always means a real resource filter
- * narrowed a genuine, non-empty account enumeration to zero eligible
- * accounts (a proven 0/0), never an unknown/session-dead scope.
+ * `runTransactionsAndBalances`'s doc comment for why an empty `outcomes` here
+ * always means a real resource filter narrowed a genuine, non-empty account
+ * enumeration to zero eligible accounts (a proven 0/0), never an
+ * unknown/session-dead scope.
  */
 export async function emitBalancesDetailCoverage(
 	deps: EmitDeps,
@@ -2170,13 +2173,6 @@ export async function emitBalancesDetailCoverage(
 	}
 	// The transaction pass can return a usable balance despite transaction
 	// debt. A parsed but unaccepted balance owes coverage without a gap.
-	const accountGaps = new Set(
-		outcomes.flatMap((outcome) =>
-			outcome.kind === "gap" && outcome.balanceEmitted === undefined
-				? [outcome.accountId]
-				: [],
-		),
-	);
 	await deps.emit(
 		buildKnownDetailCoverage({
 			stream: "balances",
@@ -2186,9 +2182,10 @@ export async function emitBalancesDetailCoverage(
 				if (outcome.balanceEmitted) {
 					return { kind: "hydrated", accountId: outcome.accountId } as const;
 				}
-				return accountGaps.has(outcome.accountId)
-					? outcome
-					: ({ kind: "unaccounted", accountId: outcome.accountId } as const);
+				if (outcome.balanceEmitted === false) {
+					return { kind: "unaccounted", accountId: outcome.accountId } as const;
+				}
+				return outcome;
 			}),
 			keyOf: (outcome) => outcome.accountId,
 		}),
