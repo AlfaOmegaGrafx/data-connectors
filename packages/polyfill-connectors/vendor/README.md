@@ -59,7 +59,7 @@ rejected outright rather than treated as a partial win.
 
   | Stand-in file | Source path | Source commit |
   |---|---|---|
-  | `common/index.ts` | `packages/reference-contract/src/common/terminal-run-commit.ts` | `24e26d2b092d7e45627e366abb4c6c7f20dacabc` (`PDP-Connect/pdpp`, locale-independent terminal commit stream ordering in version 1) |
+  | `common/index.ts` | `packages/reference-contract/src/common/terminal-run-commit.ts` | `ebca7829c719123277ce03c5e46b50716347eb16` (`PDP-Connect/pdpp`, locale-independent terminal commit stream ordering in version 1) |
   | `evidence/coherence.ts` | `packages/reference-contract/src/evidence/coherence.ts` | `27f6eb6a6fae671a04835c145e869efa8d457c9f` (`PDP-Connect/pdpp`, branch `manifest-reconciliation`) |
   | `evidence/collection-scope.ts` | `packages/reference-contract/src/evidence/collection-scope.ts` | `27f6eb6a6fae671a04835c145e869efa8d457c9f` |
   | `evidence/index.ts` | hand-written barrel, not copied from the real package | n/a |
