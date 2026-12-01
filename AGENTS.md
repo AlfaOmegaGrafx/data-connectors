@@ -4,6 +4,10 @@ Read the files in this repository that a change touches before you edit them. Do
 
 For architecture investigations or claims that cross a connector, runtime or installer boundary, use the [System Investigation Guide](docs/system-investigation.md).
 
+Before claiming an access blocker or asking someone for credentials, read
+[Agent access](docs/agent-access.md). Check an existing route already authorized
+for the task before asking a person to obtain access.
+
 ### Contributing
 
 The organization's [CONTRIBUTING.md](https://github.com/PDP-Connect/.github/blob/main/CONTRIBUTING.md) sets the policy. In this repository:
