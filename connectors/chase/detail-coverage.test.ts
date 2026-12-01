@@ -246,8 +246,7 @@ test("emitTransactionsDetailCoverage: zero outcomes still emits an explicit cons
 	// non-empty enumeration to zero eligible accounts: a proven 0/0, not an
 	// unknown denominator. Suppressing this case would leave a real, completed
 	// scoped run permanently unmeasured — the same defect class fixed for
-	// Chase `balances` (connectors/chase/index.ts,
-	// accountDetailCoverageKeys).
+	// Chase `balances`, whose detail pass also reports known-zero coverage.
 	const { deps, messages } = makeHarness();
 	await emitTransactionsDetailCoverage(deps, []);
 

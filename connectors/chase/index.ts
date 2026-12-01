@@ -69,6 +69,7 @@ import {
 	runConnector,
 	type ValidateRecord,
 } from "../../packages/polyfill-connectors/src/connector-runtime.ts";
+import { buildKnownDetailCoverage } from "../../packages/polyfill-connectors/src/detail-coverage-outcomes.ts";
 import { attachDownloadQueue } from "../../packages/polyfill-connectors/src/download-queue.ts";
 import {
 	type FingerprintCursor,
@@ -2137,42 +2138,19 @@ export async function emitTransactionsStateIfAny(
 }
 
 /**
- * Shared `AccountDetailOutcome[]` -> DETAIL_COVERAGE key-set derivation for
- * both account-detail producers riding the QFX pass (`transactions`,
- * `balances`). `hydrated` (reached, including a no-balance-block QFX for the
- * balances axis) and `no_activity` (reached, source had nothing to serve)
- * both count as accounted-for; only a `gap` (transient QFX download/parse
- * failure) is unaccounted. `considered`/`covered` are always the full
- * outcome/hydrated counts — including 0/0 when `outcomes` is empty, which
- * both callers only ever receive after a completed, non-empty account
- * enumeration (see `runTransactionsAndBalances`'s doc comment), never for an
- * unknown/session-dead scope.
- */
-function accountDetailCoverageKeys(outcomes: readonly AccountDetailOutcome[]): {
-	requiredKeys: string[];
-	hydratedKeys: string[];
-	gapKeys: string[];
-} {
-	return {
-		requiredKeys: outcomes.map((o) => o.accountId),
-		hydratedKeys: outcomes
-			.filter((o) => o.kind !== "gap")
-			.map((o) => o.accountId),
-		gapKeys: outcomes.filter((o) => o.kind === "gap").map((o) => o.accountId),
-	};
-}
-
-/**
  * Emit the per-run DETAIL_COVERAGE for the account -> balances detail
- * fan-out, using the same `AccountDetailOutcome[]` and key derivation
- * (`accountDetailCoverageKeys`) as `emitTransactionsDetailCoverage` — both
- * ride the same per-account QFX pass, so a `hydrated` account (balance
- * emitted, or QFX parsed with no balance block per `extractBalance`'s null
- * path — rare but possible) or a `no_activity` account (Chase's no-activity
- * confirmation page never serves a QFX response, so there is no
- * LEDGERBAL/AVAILBAL block to read this run, regardless of prior runs) are
- * both real coverage of this run's balance pass, never a gap. Only a `gap`
- * (transient QFX failure) is unaccounted.
+ * fan-out, using the same `AccountDetailOutcome[]` as
+ * `emitTransactionsDetailCoverage` — both ride the same per-account QFX pass,
+ * so a `hydrated` account (balance emitted, or QFX parsed with no balance
+ * block per `extractBalance`'s null path — rare but possible) or a
+ * `no_activity` account (Chase's no-activity confirmation page never serves a
+ * QFX response, so there is no LEDGERBAL/AVAILBAL block to read this run,
+ * regardless of prior runs) are both real coverage of this run's balance pass,
+ * never a gap. A `gap` outcome with `balanceEmitted: true` (usable balance
+ * emitted despite transaction debt) counts as `hydrated`, a `gap` with
+ * `balanceEmitted: false` (parsed balance rejected at emit) stays
+ * `unaccounted` without claiming a transport gap, and a transient QFX failure
+ * (`balanceEmitted: undefined`) lands in `gap_keys`.
  *
  * Only emitted when balances and accounts are both in scope. Unlike
  * `emitTransactionsDetailCoverage`, this does NOT require `wantsTransactions`:
@@ -2181,10 +2159,10 @@ function accountDetailCoverageKeys(outcomes: readonly AccountDetailOutcome[]): {
  * balances coverage independent of transactions.
  *
  * Deliberately does NOT suppress on `outcomes.length === 0` — see
- * `accountDetailCoverageKeys` and `runTransactionsAndBalances`'s doc comment
- * for why an empty `outcomes` here always means a real resource filter
- * narrowed a genuine, non-empty account enumeration to zero eligible
- * accounts (a proven 0/0), never an unknown/session-dead scope.
+ * `runTransactionsAndBalances`'s doc comment for why an empty `outcomes` here
+ * always means a real resource filter narrowed a genuine, non-empty account
+ * enumeration to zero eligible accounts (a proven 0/0), never an
+ * unknown/session-dead scope.
  */
 export async function emitBalancesDetailCoverage(
 	deps: EmitDeps,
@@ -2193,31 +2171,23 @@ export async function emitBalancesDetailCoverage(
 	if (!(deps.wantsBalances && deps.wantsAccounts)) {
 		return;
 	}
-	const { requiredKeys, hydratedKeys, gapKeys } = accountDetailCoverageKeys(
-		outcomes.map((outcome) =>
-			outcome.kind === "gap" && outcome.balanceEmitted
-				? { kind: "hydrated", accountId: outcome.accountId }
-				: outcome,
-		),
-	);
-	// A parsed but unaccepted balance is debt, not a fabricated transport gap.
-	const actualGapKeys = gapKeys.filter((key) =>
-		outcomes.some(
-			(outcome) =>
-				outcome.accountId === key &&
-				outcome.kind === "gap" &&
-				outcome.balanceEmitted === undefined,
-		),
-	);
+	// The transaction pass can return a usable balance despite transaction
+	// debt. A parsed but unaccepted balance owes coverage without a gap.
 	await deps.emit(
-		buildDetailCoverageMessage({
+		buildKnownDetailCoverage({
 			stream: "balances",
 			stateStream: "accounts",
-			requiredKeys,
-			hydratedKeys,
-			gapKeys: actualGapKeys,
-			considered: outcomes.length,
-			covered: hydratedKeys.length,
+			outcomes: outcomes.map((outcome) => {
+				if (outcome.kind !== "gap") return outcome;
+				if (outcome.balanceEmitted) {
+					return { kind: "hydrated", accountId: outcome.accountId } as const;
+				}
+				if (outcome.balanceEmitted === false) {
+					return { kind: "unaccounted", accountId: outcome.accountId } as const;
+				}
+				return outcome;
+			}),
+			keyOf: (outcome) => outcome.accountId,
 		}),
 	);
 }
@@ -2612,17 +2582,12 @@ export async function emitTransactionsDetailCoverage(
 	if (!(deps.wantsTransactions && deps.wantsAccounts)) {
 		return;
 	}
-	const { requiredKeys, hydratedKeys, gapKeys } =
-		accountDetailCoverageKeys(outcomes);
 	await deps.emit(
-		buildDetailCoverageMessage({
+		buildKnownDetailCoverage({
 			stream: "transactions",
 			stateStream: "accounts",
-			requiredKeys,
-			hydratedKeys,
-			gapKeys,
-			considered: outcomes.length,
-			covered: hydratedKeys.length,
+			outcomes,
+			keyOf: (outcome) => outcome.accountId,
 		}),
 	);
 }
