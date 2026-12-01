@@ -177,8 +177,7 @@
 						"type": "string"
 					},
 					"score": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"num_comments": {
 						"type": ["integer", "null"]
@@ -304,8 +303,7 @@
 						"type": "string"
 					},
 					"score": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"gilded": {
 						"type": ["integer", "null"]
@@ -503,8 +501,7 @@
 						"type": "string"
 					},
 					"score": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"num_comments": {
 						"type": ["integer", "null"]
@@ -628,8 +625,7 @@
 						"type": "string"
 					},
 					"score": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"num_comments": {
 						"type": ["integer", "null"]
@@ -753,8 +749,7 @@
 						"type": "string"
 					},
 					"score": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"num_comments": {
 						"type": ["integer", "null"]

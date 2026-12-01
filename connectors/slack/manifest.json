@@ -1408,8 +1408,7 @@
 						"format": "date-time"
 					},
 					"unread_count": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"unread_count_display": {
 						"type": ["integer", "null"]

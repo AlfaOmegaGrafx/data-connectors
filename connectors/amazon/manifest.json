@@ -100,6 +100,8 @@
 						"type": ["string", "null"]
 					},
 					"order_total_cents": {
+						"x_pdpp_role": "amount",
+						"x_pdpp_type": "currency_minor_units",
 						"type": ["integer", "null"]
 					},
 					"delivery_status": {

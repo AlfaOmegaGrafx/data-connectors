@@ -82,8 +82,7 @@
 						"type": ["string", "null"]
 					},
 					"fare_total_cents": {
-						"type": ["integer", "null"],
-						"x_pdpp_role": "amount"
+						"type": ["integer", "null"]
 					},
 					"distance_meters": {
 						"type": ["number", "null"]
@@ -156,6 +155,8 @@
 						"type": ["string", "null"]
 					},
 					"fare_total_cents": {
+						"x_pdpp_type": "currency_minor_units",
+						"x_pdpp_currency_field": "currency",
 						"type": ["integer", "null"],
 						"x_pdpp_role": "amount"
 					},

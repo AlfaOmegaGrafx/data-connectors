@@ -72,6 +72,9 @@
 						"type": ["string", "null"]
 					},
 					"total_cents": {
+						"x_pdpp_role": "amount",
+						"x_pdpp_type": "currency_minor_units",
+						"x_pdpp_currency_field": "currency",
 						"type": ["integer", "null"]
 					},
 					"currency": {
