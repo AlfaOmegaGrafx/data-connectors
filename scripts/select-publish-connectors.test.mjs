@@ -223,6 +223,59 @@ test("an unrelated root file does not select a connector", async () => {
   }
 });
 
+for (const path of ["package-lock.json", "packages/polyfill-connectors/package-lock.json"]) {
+  const lock = () => ({
+    lockfileVersion: 3,
+    packages: {
+      "": { name: "fixture" },
+      "node_modules/prod": { version: "1.0.0", resolved: "https://example.invalid/prod", integrity: "sha512-prod", devOptional: true },
+      "node_modules/dev": { version: "1.0.0", integrity: "sha512-dev", dev: true },
+      "node_modules/dev-optional": { version: "1.0.0", integrity: "sha512-optional", dev: true, devOptional: true },
+    },
+  });
+  async function compare(change) {
+    const repo = makeRepo();
+    try {
+      const original = lock();
+      repo.write(path, JSON.stringify(original));
+      const base = repo.commit("add lockfile fixture");
+      repo.write(path, JSON.stringify(change(original)));
+      const head = repo.commit("change lockfile fixture");
+      return [
+        await artifactInputHash({ commit: base, manifest: "oura", cwd: repo.dir }),
+        await artifactInputHash({ commit: head, manifest: "oura", cwd: repo.dir }),
+      ];
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
+  }
+
+  test(`${path}: dev-only integrity changes do not change artifact identity`, async () => {
+    const [before, after] = await compare((doc) => {
+      doc.packages["node_modules/dev"].integrity = "sha512-new";
+      doc.packages["node_modules/dev-optional"].integrity = "sha512-new";
+      return doc;
+    });
+    assert.equal(after, before);
+  });
+
+  test(`${path}: production dependency changes change artifact identity`, async () => {
+    const [before, after] = await compare((doc) => {
+      doc.packages["node_modules/prod"].integrity = "sha512-new";
+      return doc;
+    });
+    assert.notEqual(after, before);
+  });
+
+  test(`${path}: lockfile key order does not change artifact identity`, async () => {
+    const [before, after] = await compare((doc) => ({
+      packages: Object.fromEntries(Object.entries(doc.packages).reverse().map(([key, value]) => [key, Object.fromEntries(Object.entries(value).reverse())])),
+      lockfileVersion: doc.lockfileVersion,
+    }));
+    assert.equal(after, before);
+  });
+}
+
 test("a root developer script does not change non-PageShim artifact identity", async () => {
   const repo = makeRepo();
   try {

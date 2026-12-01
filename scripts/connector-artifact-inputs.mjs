@@ -171,6 +171,19 @@ function readFileAtCommit(commit, path, { cwd }) {
 const SCRIPT_FREE_INPUTS = new Set(["package.json", `${PACKAGE_ROOT}/package.json`]);
 
 function artifactInputContent(path, content) {
+  // devOptional alone can also be an optional production dependency.
+  if (content !== null && (path === "package-lock.json" || path === `${PACKAGE_ROOT}/package-lock.json`)) {
+    const lockfile = JSON.parse(content.toString("utf8"));
+    const packages = Object.entries(lockfile.packages ?? {})
+      .filter(([, entry]) => entry.dev !== true)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([name, entry]) => [name, {
+        version: entry.version,
+        resolved: entry.resolved,
+        integrity: entry.integrity,
+      }]);
+    return Buffer.from(JSON.stringify(Object.fromEntries(packages)));
+  }
   const installerMetadata = path === "packages/connector-installer-core/package.json";
   if ((!SCRIPT_FREE_INPUTS.has(path) && !installerMetadata) || content === null) return content;
   const packageMetadata = JSON.parse(content.toString("utf8"));
