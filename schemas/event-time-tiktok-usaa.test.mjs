@@ -10,7 +10,18 @@ import test from "node:test";
 const CONNECTORS = ["tiktok", "usaa"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "tiktok/profile": "Account creation belongs to a profile snapshot, not a new recorded activity.",
+  "tiktok/likes": "The saved field dates creation of the video, not when the owner liked it.",
+  "tiktok/favorites": "The saved field dates creation of the video, not when the owner saved it.",
+  "tiktok/favorite_collections": "A list of collections has no reliable dated owner action in this record.",
+  "tiktok/following": "The following list is a snapshot without the date the owner followed each account.",
+  "tiktok/followers": "The followers list is a relationship snapshot, not an action the owner took.",
+  "usaa/accounts": "A bank account snapshot and balance do not represent a dated transaction.",
+  "usaa/statements": "The delivery date is when the bank made a statement available, not a customer action.",
+  "usaa/inbox_messages": "The received date is inbound bank communication, not when the owner sent or read anything.",
+  "usaa/credit_card_billing": "A billing snapshot contains bank payment deadlines and cycle dates, not when the owner acted."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 
