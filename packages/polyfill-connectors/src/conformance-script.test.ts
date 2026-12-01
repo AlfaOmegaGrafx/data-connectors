@@ -2,8 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
 import {
@@ -26,7 +35,92 @@ import {
 	type Step,
 	stripComments,
 } from "../scripts/conformance-readiness.ts";
-import { connectorsDir, repoRoot } from "./connector-paths.ts";
+import { connectorsDir, packageRoot, repoRoot } from "./connector-paths.ts";
+
+test("full conformance exits nonzero for a required unknown; optional gaps and static inspection stay distinct", () => {
+	const isolatedRoot = mkdtempSync(join(tmpdir(), "pdpp-conformance-exit-"));
+	const isolatedPackage = join(isolatedRoot, "packages/polyfill-connectors");
+	const fixture = join(isolatedRoot, "connectors", "conformance_exit");
+	const connector = basename(fixture);
+	const manifest = {
+		version: "0.1.0",
+		capabilities: { public_listing: { tier: "development" } },
+		streams: [{ name: "items", coverage_strategy: "full_inventory" }],
+	};
+	const invoke = (staticOnly: boolean) =>
+		spawnSync(
+			process.execPath,
+			[
+				"--import",
+				"tsx",
+				"packages/polyfill-connectors/scripts/conformance.ts",
+				connector,
+				"--json",
+				...(staticOnly ? ["--static"] : []),
+			],
+			{
+				cwd: isolatedRoot,
+				encoding: "utf8",
+				env: { ...process.env, CONFORMANCE_BASE_REF: "HEAD" },
+			},
+		);
+	try {
+		// Fleet tests enumerate connectors concurrently. Keep the synthetic
+		// manifest out of the checkout they inspect while exercising the real CLI.
+		mkdirSync(isolatedPackage, { recursive: true });
+		for (const directory of ["scripts", "src"]) {
+			cpSync(join(packageRoot, directory), join(isolatedPackage, directory), {
+				recursive: true,
+			});
+		}
+		cpSync(join(repoRoot, "package.json"), join(isolatedRoot, "package.json"));
+		symlinkSync(
+			join(repoRoot, "node_modules"),
+			join(isolatedRoot, "node_modules"),
+			"dir",
+		);
+		mkdirSync(fixture, { recursive: true });
+		// Submission checking imports this shared escaping primitive.
+		symlinkSync(
+			join(connectorsDir, "anthropic"),
+			join(isolatedRoot, "connectors", "anthropic"),
+			"dir",
+		);
+		writeFileSync(join(fixture, "manifest.json"), JSON.stringify(manifest));
+		writeFileSync(join(fixture, "index.ts"), "export {};\n");
+		writeFileSync(
+			join(fixture, "index.test.ts"),
+			'import test from "node:test";\ntest("synthetic collection prerequisite", () => {});\n',
+		);
+		const full = invoke(false);
+		assert.ok(full.stdout, full.stderr);
+		const report = JSON.parse(full.stdout);
+		assert.ok(
+			report.steps.some(
+				(step: Step & { required_for_review: boolean }) =>
+					step.name === "coverage" &&
+					step.verdict === "UNKNOWN" &&
+					step.required_for_review,
+			),
+		);
+		assert.equal(full.status, 1, full.stderr || full.stdout);
+		assert.equal(report.review_ready, false);
+		const inspected = invoke(true);
+		assert.equal(inspected.status, 0, inspected.stderr);
+		assert.equal(JSON.parse(inspected.stdout).review_ready, false);
+		// No coverage strategy means there is no coverage proof requirement.
+		// Evidence/fixture gaps are optional for this development-tier fixture.
+		writeFileSync(
+			join(fixture, "manifest.json"),
+			JSON.stringify({ ...manifest, streams: [{ name: "items" }] }),
+		);
+		const ready = invoke(false);
+		assert.equal(ready.status, 0, ready.stderr || ready.stdout);
+		assert.equal(JSON.parse(ready.stdout).review_ready, true);
+	} finally {
+		rmSync(isolatedRoot, { recursive: true, force: true });
+	}
+});
 
 test("JSON conformance identifies its revision, scan mode and dirty subject", () => {
 	const marker = join(

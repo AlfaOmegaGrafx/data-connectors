@@ -601,7 +601,7 @@ registerPilotFixtureTests({ connector: "<key>", validateRecord });
 
 The helper (`packages/polyfill-connectors/src/pilot-fixture-test-helper.ts`) registers these checks:
 
-1. The `records/` directory holds exactly one `<stream>.jsonl` file for every manifest stream. `exemptStreams: { <stream>: "<reason>" }` excludes a stream that has no reviewed real-derived capture yet. Cover an exempt stream with a test fixture that is labeled synthetic and lives outside `pilot-real-shape/`.
+1. The `records/` directory holds exactly one `<stream>.jsonl` file for every manifest stream. The rows are synthetic with real field formats, as AUTHORING.md and the connector checklist require. `exemptStreams: { <stream>: "<reason>" }` excludes a stream that has no reviewed representative row yet; remove the exemption when that row is available. A live-account capture is not required for this schema-drift check.
 2. Each stream file has at least one row, and `validateRecord(stream, row).ok` is true for every row.
 3. A missing fixture directory fails the test. `expectMissing: true` opts out and needs a justification.
 

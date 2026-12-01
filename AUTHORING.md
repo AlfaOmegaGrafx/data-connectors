@@ -154,6 +154,14 @@ The rules behind each step are in the [connector authoring guide](packages/polyf
    npm run conformance -- <key>
    ```
 
+   Run it when you start changing an existing connector as well as on the final
+   source, so inherited required gaps are visible before you promise delivery.
+   Full mode exits nonzero when any `required_for_review` result is not `PASS`,
+   including `UNKNOWN` and `WEAK`. JSON output exposes `review_ready`; only full
+   mode with every required result passing can set it to `true`. Optional
+   findings retain their existing tier rules and must be explained in the PR.
+   A green static CI summary is not a full-conformance pass.
+
    The report has one line per check, and each check line starts with a mark.
 
    | Mark | Meaning | What you do |

@@ -36,6 +36,8 @@
  *   npm run conformance -- <connector>
  *   npm run conformance -- <connector> --json
  *   npm run conformance -- <connector> --static   (skip tests and mock mutation; used by CI)
+ * Full mode exits nonzero for every unmet required review check, including
+ * UNKNOWN and WEAK. Static mode remains inspection, never review readiness.
  */
 
 import { execFileSync } from "node:child_process";
@@ -548,6 +550,11 @@ export function jsonReport(
 		connector,
 		tier,
 		mode: staticOnly ? "static" : "full",
+		review_ready:
+			!staticOnly &&
+			findings.every(
+				(step) => !step.required_for_review || step.verdict === "PASS",
+			),
 		subject,
 		isKnownScaffold,
 		steps: findings,
@@ -576,15 +583,16 @@ function main(): void {
 	const isKnownScaffold = (
 		KNOWN_SCAFFOLD_CONNECTORS as readonly string[]
 	).includes(connector);
+	const report = jsonReport(
+		connector,
+		staticOnly,
+		subject,
+		isKnownScaffold,
+		steps,
+	);
 
 	if (jsonOut) {
-		console.log(
-			JSON.stringify(
-				jsonReport(connector, staticOnly, subject, isKnownScaffold, steps),
-				null,
-				2,
-			),
-		);
+		console.log(JSON.stringify(report, null, 2));
 	} else {
 		console.log(`\nconformance: ${connector}\n`);
 		if (isKnownScaffold) {
@@ -598,29 +606,28 @@ function main(): void {
 				console.log(`  → ${s.nextAction}`);
 			}
 		}
-		const blocking = steps.filter((s) => !s.advisory && s.verdict === "FAIL");
-		const unknown = steps.filter(
-			(s) => !s.advisory && (s.verdict === "UNKNOWN" || s.verdict === "WEAK"),
+		const gaps = report.steps.filter(
+			(step) => step.required_for_review && step.verdict !== "PASS",
 		);
-		// An advisory WEAK/UNKNOWN still qualifies the all-clear: a decorative mock
-		// means the suite that just passed would not have caught a wrong path, which
-		// is precisely how jellyfin shipped green and broken.
-		const softGaps = steps.filter(
-			(s) => s.advisory && (s.verdict === "WEAK" || s.verdict === "UNKNOWN"),
-		);
-		let summary: string;
-		if (blocking.length > 0) {
-			summary = `\nNOT READY — ${blocking.length} blocking failure(s).`;
-		} else if (unknown.length + softGaps.length > 0) {
-			summary = `\nNo blocking failures, but ${unknown.length + softGaps.length} check(s) could not run or found soft spots. That is a gap, not a pass.`;
+		if (staticOnly) {
+			console.log(
+				"\nStatic inspection only — full review readiness is not established.",
+			);
+		} else if (gaps.length > 0) {
+			console.log(
+				`\nNOT READY FOR REVIEW — ${gaps.map((step) => `${step.name}: ${step.verdict}`).join(", ")}.`,
+			);
 		} else {
-			summary =
-				"\nNothing mechanical is wrong. This does NOT mean it works against a real account — only a real run shows that.";
+			console.log(
+				"\nRequired review checks passed. Optional findings above still need their disclosed reasons; this does not establish every stream against a live account.",
+			);
 		}
-		console.log(summary);
 	}
 
-	process.exit(steps.some((s) => !s.advisory && s.verdict === "FAIL") ? 1 : 0);
+	const failed = staticOnly
+		? steps.some((step) => !step.advisory && step.verdict === "FAIL")
+		: !report.review_ready;
+	process.exit(failed ? 1 : 0);
 }
 
 if (isMainModule(import.meta.url)) {
