@@ -10,7 +10,19 @@ import test from "node:test";
 const CONNECTORS = ["chatgpt", "claude_code"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "chatgpt/account_plan": "Plan lifecycle is not a discrete recorded conversation activity.",
+  "chatgpt/account_profile": "Account creation dates describe the profile, not an action represented by this row.",
+  "chatgpt/usage_summary": "First and last activity summarize many activities, not this row's creation action.",
+  "claude_code/skills": "An inventory of skill definitions does not date skill use.",
+  "claude_code/memory_notes": "Note-file inventory does not date an action within a session.",
+  "claude_code/slash_commands": "Command definitions do not date command invocation.",
+  "claude_code/usage": "First-session and computation dates belong to a multi-session summary, not a new action.",
+  "claude_code/file_history": "An mtime records filesystem snapshot changes, not individual session actions.",
+  "claude_code/cache_inventory": "Cache mtime is housekeeping, not the date a person did something.",
+  "claude_code/backup_inventory": "Backup mtime dates a backup file instead of user activity.",
+  "claude_code/config_inventory": "Filesystem configuration mtime is not an activity date."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

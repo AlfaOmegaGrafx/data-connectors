@@ -79,7 +79,8 @@
 					},
 					"create_time": {
 						"type": ["string", "null"],
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"update_time": {
 						"type": ["string", "null"],
@@ -116,7 +117,7 @@
 			},
 			"primary_key": ["id"],
 			"cursor_field": "update_time",
-			"consent_time_field": "update_time",
+			"consent_time_field": "create_time",
 			"selection": {
 				"fields": true,
 				"resources": true
@@ -194,7 +195,8 @@
 					},
 					"create_time": {
 						"type": ["string", "null"],
-						"format": "date-time"
+						"format": "date-time",
+						"x_pdpp_role": "event-time"
 					},
 					"finish_reason": {
 						"type": ["string", "null"]
