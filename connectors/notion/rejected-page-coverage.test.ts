@@ -163,6 +163,35 @@ test("a page rejected by the schema is considered but not covered", async () => 
 	);
 });
 
+test("a page title retains the order and spacing of its text segments", async () => {
+	const input = {
+		...JSON.parse(page(GOOD_PAGE_ID, "unused")),
+		properties: {
+			Category: { type: "select", select: { name: "Fixture" } },
+			Name: {
+				type: "title",
+				title: [{ plain_text: "Project " }, { plain_text: "notes" }],
+			},
+		},
+	};
+	const messages = await runWithPages(JSON.stringify([input]));
+	const record = messages.find(
+		(m) => m.type === "RECORD" && m.stream === "pages",
+	);
+	assert.ok(record && record.type === "RECORD");
+	assert.equal(record.data.title, "Project notes");
+});
+
+test("a workspace page retains the parent kind without inventing a parent id", async () => {
+	const messages = await runWithPages(`[${page(GOOD_PAGE_ID, "Fixture")}]`);
+	const record = messages.find(
+		(m) => m.type === "RECORD" && m.stream === "pages",
+	);
+	assert.ok(record && record.type === "RECORD");
+	assert.equal(record.data.parent_type, "workspace");
+	assert.equal(record.data.parent_id, null);
+});
+
 test("an archived page still counts as covered, so deletion is not read as loss", async () => {
 	// Notion reports a deleted page in-band as `archived: true`. It is a valid
 	// record and the runtime tombstones it; it must NOT depress coverage, or
