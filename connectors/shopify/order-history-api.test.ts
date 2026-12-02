@@ -344,6 +344,37 @@ test("the page ceiling stops the walk with more pages still advertised", async (
 	assert.equal(hasVerifiedOrdersEnd(cache), false);
 });
 
+test("checking empty-history proof before a read neither fetches nor proves emptiness", async () => {
+	let fetches = 0;
+	const reader = createOrderHistoryApiReader({
+		fetchPage: async () => {
+			fetches += 1;
+			return reply([], { hasNextPage: false });
+		},
+	});
+	assert.equal(await reader.provesEmptyHistory(), false);
+	assert.equal(fetches, 0);
+	await reader.read();
+	assert.equal(await reader.provesEmptyHistory(), true);
+	assert.equal(fetches, 1);
+});
+
+test("reading a terminal cache again retains the completed snapshot without another fetch", async () => {
+	let fetches = 0;
+	const reader = createOrderHistoryApiReader({
+		fetchPage: async () => {
+			fetches += 1;
+			return reply([orderNode(ORDER_A)], { hasNextPage: false });
+		},
+	});
+	const first = await reader.read();
+	const second = await reader.read();
+	assert.ok(first && second);
+	assert.deepEqual(second, first);
+	assert.equal(hasVerifiedOrdersEnd(second), true);
+	assert.equal(fetches, 1);
+});
+
 test("only an empty terminal first page that states no other total proves an empty history", async () => {
 	const proves = async (first: OrderHistoryApiReply): Promise<boolean> => {
 		const reader = createOrderHistoryApiReader({ fetchPage: async () => first });
