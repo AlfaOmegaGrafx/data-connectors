@@ -954,7 +954,7 @@ for (const [method, channel] of [
 		);
 		const [gap] = h.gaps();
 		assert.equal(gap?.record_key, channel);
-		assert.equal(gap?.reason, "retry_exhausted");
+		assert.equal(gap?.reason, "temporary_unavailable");
 		const cursor = h.state("messages")?.channel_last_ts as Record<string, string>;
 		assert.equal(cursor[channel], undefined, "the unread tail must stay eligible");
 	});

@@ -179,7 +179,7 @@ test("Codex cursor only keeps capture proof for committed bytes", async (t) => {
 			seenCursorKeysThisScan: new Set(),
 			sourceGaps: {},
 		});
-		assert.equal(captures, 1);
+		assert.equal(captures, markerExpected ? 1 : 0);
 		assert.equal(Object.values(newFileCursors).length, 1);
 		const cursor = Object.values(newFileCursors)[0];
 		assert.ok(cursor);

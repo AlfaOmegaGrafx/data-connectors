@@ -82,7 +82,7 @@ async function runTakeoutImport(
 			...env,
 		},
 		start: {
-			state,
+			...(state === undefined ? {} : { state }),
 			scope: { streams: streams.map((name) => ({ name })) },
 			type: "START",
 		},
