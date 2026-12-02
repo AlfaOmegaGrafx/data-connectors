@@ -1676,7 +1676,7 @@ interface RolloutRoot {
 interface ScanRolloutsArgs {
 	sourceGaps: Record<string, RolloutSourceGap>;
 	activeQuietMs: number;
-	/** Artifact spool + outbox for full-fidelity body capture. Null disables it. */
+	captureFile?: RolloutBodyCapture;
 	captureContext?: ArtifactCaptureContext | null;
 	/** Bodies still owed, kept off the committed cursor so they retry. */
 	captureLedger?: CodexArtifactLedger | null;
@@ -2007,9 +2007,9 @@ async function processRolloutEntry(
 	});
 
 	const builtCursor = await buildFileCursorAfterParse(entry.path, result);
-	// Capture AFTER the parse commits its offset, so the digest covers a file
-	// that already has a committed boundary, and BEFORE the cursor is written,
-	// so a failed capture leaves no marker and the next run retries.
+	// Capture the whole file after parsing. It may still include an uncommitted
+	// tail; the cursor only advertises this digest if it proves the committed
+	// prefix, so missing or mismatched proof can retry on the next run.
 	const captured = await captureRolloutBody(
 		args,
 		entry.path,
@@ -2050,7 +2050,7 @@ async function processRolloutEntry(
 	);
 	args.newFileCursors[cursorKey] = {
 		...builtCursor,
-		...(marker !== undefined ? { captured_sha256: marker } : {}),
+		...(await captureProof(entry.path, builtCursor.size_bytes, marker)),
 	};
 	args.newMtimes[entry.path] = mtime;
 	delete args.sourceGaps[entry.path];
@@ -2074,7 +2074,7 @@ async function captureRolloutBody(
 	if (!args.captureLedger?.enabled) {
 		return undefined;
 	}
-	const result = await captureFileArtifact({
+	const result = await (args.captureFile ?? captureFileArtifact)({
 		context: args.captureContext ?? null,
 		mimeType: ROLLOUT_MIME_TYPE,
 		path,
@@ -3331,6 +3331,26 @@ function releaseArtifactStore(
 				closeError instanceof Error ? closeError.message : String(closeError)
 			}`,
 		);
+	}
+}
+
+type RolloutBodyCapture = (
+	input: Parameters<typeof captureFileArtifact>[0],
+) => Promise<Pick<Awaited<ReturnType<typeof captureFileArtifact>>, "status" | "sha256">>;
+
+async function captureProof(
+	path: string,
+	committedBytes: number,
+	candidate: string | undefined,
+): Promise<{ captured_sha256?: string }> {
+	if (candidate === undefined) return {};
+	try {
+		return (await hashFilePrefix(path, committedBytes)) === candidate
+			? { captured_sha256: candidate }
+			: {};
+	} catch {
+		// A failed proof must not advance the capture marker or abort the scan.
+		return {};
 	}
 }
 

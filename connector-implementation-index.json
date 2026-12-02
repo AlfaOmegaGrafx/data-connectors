@@ -3788,7 +3788,7 @@
 				},
 				"connector_key": "character-ai",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/character-ai",
-				"version": "0.1.10",
+				"version": "0.1.11",
 				"display_name": "Character.AI",
 				"brand": {
 					"icon": "icon.svg",
@@ -4062,7 +4062,7 @@
 				},
 				"connector_key": "chase",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/chase",
-				"version": "0.2.25",
+				"version": "0.2.26",
 				"display_name": "Chase",
 				"brand": {
 					"icon": "icon.svg",
@@ -7394,7 +7394,7 @@
 				},
 				"connector_key": "codex",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/codex",
-				"version": "0.3.17",
+				"version": "0.3.18",
 				"display_name": "OpenAI Codex CLI",
 				"brand": {
 					"icon": "icon.svg",
@@ -14525,7 +14525,7 @@
 				},
 				"connector_key": "google-takeout",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/google-takeout",
-				"version": "0.1.29",
+				"version": "0.1.30",
 				"display_name": "Google Takeout",
 				"brand": {
 					"icon": "icon.svg",
@@ -16276,7 +16276,7 @@
 				},
 				"connector_key": "imessage",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/imessage",
-				"version": "0.1.27",
+				"version": "0.1.28",
 				"display_name": "iMessage (macOS)",
 				"brand": {
 					"icon": "icon.svg",
@@ -17433,7 +17433,7 @@
 				},
 				"connector_key": "jellyfin",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/jellyfin",
-				"version": "0.2.22",
+				"version": "0.2.23",
 				"display_name": "Jellyfin",
 				"brand": {
 					"icon": "icon.svg",
@@ -29465,7 +29465,7 @@
 				},
 				"connector_key": "venmo",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/venmo",
-				"version": "0.2.33",
+				"version": "0.2.34",
 				"display_name": "Venmo",
 				"brand": {
 					"icon": "icon.svg",
@@ -32630,7 +32630,7 @@
 				},
 				"connector_key": "ynab",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/ynab",
-				"version": "0.3.27",
+				"version": "0.3.28",
 				"display_name": "YNAB",
 				"brand": {
 					"icon": "icon.svg",
