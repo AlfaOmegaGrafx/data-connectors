@@ -15,7 +15,7 @@
 				},
 				"connector_key": "amazon",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/amazon",
-				"version": "0.2.31",
+				"version": "0.2.32",
 				"display_name": "Amazon",
 				"brand": {
 					"icon": "icon.svg",
@@ -3788,7 +3788,7 @@
 				},
 				"connector_key": "character-ai",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/character-ai",
-				"version": "0.1.10",
+				"version": "0.1.11",
 				"display_name": "Character.AI",
 				"brand": {
 					"icon": "icon.svg",
@@ -4062,7 +4062,7 @@
 				},
 				"connector_key": "chase",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/chase",
-				"version": "0.2.25",
+				"version": "0.2.26",
 				"display_name": "Chase",
 				"brand": {
 					"icon": "icon.svg",
@@ -7394,7 +7394,7 @@
 				},
 				"connector_key": "codex",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/codex",
-				"version": "0.3.17",
+				"version": "0.3.18",
 				"display_name": "OpenAI Codex CLI",
 				"brand": {
 					"icon": "icon.svg",
@@ -14525,7 +14525,7 @@
 				},
 				"connector_key": "google-takeout",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/google-takeout",
-				"version": "0.1.29",
+				"version": "0.1.30",
 				"display_name": "Google Takeout",
 				"brand": {
 					"icon": "icon.svg",
@@ -17693,7 +17693,7 @@
 				},
 				"connector_key": "linkedin",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/linkedin",
-				"version": "0.3.47",
+				"version": "0.3.48",
 				"display_name": "LinkedIn",
 				"brand": {
 					"icon": "icon.svg",
@@ -22314,7 +22314,7 @@
 				},
 				"connector_key": "reddit",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/reddit",
-				"version": "0.4.10",
+				"version": "0.4.11",
 				"display_name": "Reddit",
 				"brand": {
 					"icon": "icon.svg",
@@ -23114,7 +23114,7 @@
 				},
 				"connector_key": "shopify",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/shopify",
-				"version": "0.2.41",
+				"version": "0.2.42",
 				"display_name": "Shopify Shop",
 				"brand": {
 					"icon": "icon.svg",
@@ -25161,7 +25161,7 @@
 				},
 				"connector_key": "slack-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/slack-browser",
-				"version": "0.1.9",
+				"version": "0.1.10",
 				"display_name": "Slack (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -31931,7 +31931,7 @@
 				},
 				"connector_key": "x-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/x-browser",
-				"version": "0.1.24",
+				"version": "0.1.25",
 				"display_name": "X (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
