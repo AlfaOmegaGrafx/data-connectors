@@ -69,6 +69,7 @@ async function runTakeoutImport(
 	importRoot: string,
 	streams: readonly string[],
 	env: Record<string, string> = {},
+	state?: Record<string, unknown>,
 ): Promise<{ messages: EmittedMessage[]; stderr: string }> {
 	return await runConnectorProtocolSubprocess({
 		cwd: PACKAGE_ROOT,
@@ -81,6 +82,7 @@ async function runTakeoutImport(
 			...env,
 		},
 		start: {
+			state,
 			scope: { streams: streams.map((name) => ({ name })) },
 			type: "START",
 		},

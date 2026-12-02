@@ -825,7 +825,6 @@ export async function collectTransactions(
 		pagesFetched < MAX_TRANSACTION_PAGES
 	) {
 		let backfillExhausted = false;
-		let backfillAdvanced = false;
 		let backfillBefore = backfillBeforeId;
 		const backfillSeenIds = new Set([backfillBefore]);
 		await walkPagesWithCeiling({
@@ -833,7 +832,7 @@ export async function collectTransactions(
 			fetchPage: async () => {
 				const page = await fetchAndEmitPage(backfillBefore, backfillSeenIds);
 				if (!page) {
-					backfillExhausted = backfillAdvanced;
+					backfillExhausted = true;
 					return false;
 				}
 				if (page.firstRejectedIndex !== null) {
@@ -848,7 +847,6 @@ export async function collectTransactions(
 					return false;
 				}
 				backfillBefore = page.lastStoryId;
-				backfillAdvanced = true;
 				return true;
 			},
 		});

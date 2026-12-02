@@ -48,7 +48,7 @@ import { test } from "node:test";
 import type { EmittedMessage } from "../../packages/polyfill-connectors/src/connector-runtime.ts";
 import { runConnectorProtocolSubprocess } from "../../packages/polyfill-connectors/src/test-harness.ts";
 import { CodexArtifactLedger } from "./artifact-ledger.ts";
-import { readPriorFileCursors, scanRollouts } from "./index.ts";
+import { scanRollouts } from "./index.ts";
 import { epochToIso } from "./parsers.ts";
 import type { RolloutFileCursor, RolloutJsonlGap, RolloutSourceGap } from "./types.ts";
 
