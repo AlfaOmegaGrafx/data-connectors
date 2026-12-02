@@ -3053,12 +3053,12 @@ export async function runStatements(
 		}
 		await emitStatementDetailCoverage(deps, outcomes);
 
-		// Statements is a full scan of the documents index: prune fingerprints
-		// (and the carried hydration pointers, in lockstep) for statements no
-		// longer listed so a re-appearance re-emits and a delisted statement
-		// stops being carried forever.
-		fingerprintCursor?.dropUnseenIds();
-		hydrationCursor?.dropUnseenIds();
+		// An unseen statement proves deletion only after a complete index scan.
+		// Row filters, time windows and errors must preserve prior cursor entries.
+		if (outcomes.length === rows.length) {
+			fingerprintCursor?.dropUnseenIds();
+			hydrationCursor?.dropUnseenIds();
+		}
 		const cursor: Record<string, unknown> = { fetched_at: deps.emittedAt };
 		if (fingerprintCursor && fingerprintCursor.size() > 0) {
 			cursor.fingerprints = fingerprintCursor.toState();
