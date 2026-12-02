@@ -832,8 +832,16 @@ async function emitThread(
 			}
 		}
 		cursor = answer.response_metadata?.next_cursor ?? "";
-		if (!answer.has_more || cursor === "") {
+		if (!answer.has_more) {
 			return;
+		}
+		if (cursor === "") {
+			throw new SlackApiError(
+				"conversations.replies",
+				"missing_next_cursor",
+				true,
+				null,
+			);
 		}
 	}
 	// The page cap ran out with `has_more` still true: the thread was not read
@@ -907,8 +915,16 @@ async function walkHistory(
 			{ count: run.messagesEmitted, stream: "messages" },
 		);
 		cursor = answer.response_metadata?.next_cursor ?? "";
-		if (!answer.has_more || cursor === "") {
+		if (!answer.has_more) {
 			return newestTs;
+		}
+		if (cursor === "") {
+			throw new SlackApiError(
+				"conversations.history",
+				"missing_next_cursor",
+				true,
+				null,
+			);
 		}
 	}
 	await run.ctx.progress(
