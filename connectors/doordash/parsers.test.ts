@@ -232,6 +232,26 @@ test("orderItemRecords: missing quantity defaults to 1, never 0", () => {
 	assert.equal(items[0]?.quantity, 1);
 });
 
+test("orderItemRecords keeps source positions when a blank item is omitted", () => {
+	const records = orderItemRecords("fixture-order", [
+		{ name: "First" },
+		{ name: "" },
+		{ name: "Third" },
+	]);
+	assert.deepEqual(
+		records.map((r) => r.id),
+		["fixture-order-item-0", "fixture-order-item-2"],
+	);
+});
+
+test("orderItemRecords preserves explicit zero quantity and zero price", () => {
+	const [record] = orderItemRecords("fixture-order", [
+		{ name: "Fixture", quantity: 0, price: { unitAmount: 0 } },
+	]);
+	assert.equal(record?.quantity, 0);
+	assert.equal(record?.unit_price_cents, 0);
+});
+
 test("orderItemRecords: no items array -> empty result", () => {
 	assert.deepEqual(orderItemRecords("order-1", null), []);
 	assert.deepEqual(orderItemRecords("order-1", undefined), []);
