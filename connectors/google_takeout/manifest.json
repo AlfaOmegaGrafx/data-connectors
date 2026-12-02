@@ -317,6 +317,8 @@
 	"reason_display_messages": {
 		"directory_read_failed": "We couldn't read a folder in your Google Takeout export",
 		"history_not_found": "We couldn't find any history to import",
+		"location_records_malformed": "Your Google Takeout location history file is in a format we couldn't read, so no locations were imported",
+		"photo_event_time_missing": "We skipped some photos or videos that have no usable date or time",
 		"photos_not_found": "We couldn't find your Google Photos export",
 		"records_not_found": "We didn't find any records to import"
 	}
