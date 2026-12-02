@@ -16,7 +16,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeReleaseDate } from "./index.ts";
+import { itemRecord, normalizeReleaseDate } from "./index.ts";
 import { itemsSchema, validateItemsResponse } from "./schemas.ts";
 
 test("raw item page preserves an explicitly null PremiereDate", () => {
@@ -222,3 +222,16 @@ function baseItem(
 		...overrides,
 	};
 }
+
+test("itemRecord preserves valid four-digit years below 0100", () => {
+	const item = { Id: "fixture", Name: "fixture" };
+	assert.equal(
+		itemRecord({ ...item, PremiereDate: "0099-03-01T00:00:00Z" }, "movies")
+			.release_date,
+		"0099-03-01",
+	);
+	assert.equal(
+		itemRecord({ ...item, PremiereDate: "0099-02-29" }, "movies").release_date,
+		null,
+	);
+});
