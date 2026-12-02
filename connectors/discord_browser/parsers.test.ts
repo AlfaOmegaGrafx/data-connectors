@@ -252,6 +252,50 @@ test("a message with no timestamp is dated by its id", () => {
 	assertValid("messages", parsed.hits[0]?.record);
 });
 
+test("Discord keeps a valid zero-byte attachment beside an unreadable attachment", () => {
+	const parsed = parseSearchPage(
+		{
+			total_results: 1,
+			messages: [
+				[
+					{
+						id: "1",
+						author: { id: "2" },
+						attachments: [
+							{ id: 7, size: 1 },
+							{ id: "8", size: 0 },
+							{ id: "9", size: "24" },
+						],
+					},
+				],
+			],
+		},
+		SEARCHED,
+	);
+	assert.ok(parsed.ok);
+	assert.equal(parsed.unreadable, 0);
+	assert.deepEqual(parsed.hits[0]?.record.attachments, [
+		{ id: "8", filename: null, content_type: null, size: 0 },
+		{ id: "9", filename: null, content_type: null, size: null },
+	]);
+});
+
+test("Discord assigns a message to the searched server when the row disagrees", () => {
+	const parsed = parseSearchPage(
+		{
+			total_results: 1,
+			messages: [
+				[{ id: "1", author: { id: "2" }, guild_id: "3", channel_id: "4" }],
+			],
+		},
+		SEARCHED,
+	);
+	assert.ok(parsed.ok);
+	assert.equal(parsed.hits[0]?.record.server_id, SEARCHED.id);
+	assert.equal(parsed.hits[0]?.record.server_name, SEARCHED.name);
+	assert.equal(parsed.hits[0]?.record.channel_id, "4");
+});
+
 test("a hit without a usable author id is unreadable, not a silent skip", () => {
 	for (const author of [
 		undefined,
