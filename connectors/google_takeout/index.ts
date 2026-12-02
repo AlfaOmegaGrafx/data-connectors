@@ -166,7 +166,7 @@ async function collectLocationHistory(
 	const stream = "location_history";
 	const file = resolveLocationFile(importDir);
 	const json = (file ? await readJsonIf(file) : null) as LocationFile | null;
-	if (!json?.locations) {
+	if (json?.locations === undefined) {
 		await emitCoverageProgress(emit, {
 			reason: "records_not_found",
 			status: "missing",
@@ -178,6 +178,16 @@ async function collectLocationHistory(
 			reason: "records_not_found",
 			message:
 				"Google Takeout location records were not found in the configured import directory",
+		});
+		return;
+	}
+	if (!Array.isArray(json.locations)) {
+		await emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason: "location_records_malformed",
+			message:
+				"Google Takeout location records were not an array. Export the location records again and retry.",
 		});
 		return;
 	}
@@ -422,6 +432,8 @@ async function emitPhotos(
 	const stream = "photos";
 	let latest: string | undefined = since;
 	let processedItems = 0;
+	let missingTimeCount = 0;
+	let previouslyCoveredCount = 0;
 	const reportBlobUploadGap = makeBlobUploadGapReporter({
 		connector: "google_takeout",
 		emit,
@@ -437,10 +449,12 @@ async function emitPhotos(
 			reportBlobUploadGap,
 		);
 		if (!record) {
+			missingTimeCount += 1;
 			continue;
 		}
 
 		if (since && record.event_time <= since) {
+			previouslyCoveredCount += 1;
 			continue;
 		}
 
@@ -455,6 +469,19 @@ async function emitPhotos(
 		}
 	}
 
+	if (missingTimeCount > 0) {
+		await emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason: "photo_event_time_missing",
+			message:
+				"Google Takeout skipped photos or videos with no usable date or time.",
+			diagnostics: {
+				missing_time_count: missingTimeCount,
+				previously_covered_count: previouslyCoveredCount,
+			},
+		});
+	}
 	return { latest, processedItems };
 }
 

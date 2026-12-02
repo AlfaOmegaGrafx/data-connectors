@@ -231,12 +231,13 @@ function parseOrderCard(
 // Unknown or item-level wording must not become a guessed order state.
 const CANCELLED_RE = /^(?:this|your) order has been cancelled[.!]?$/i;
 const ITEM_CANCELLED_RE = /^one item has been cancelled[.!]?$/i;
+const STATUS_MARKUP_RE = /<\/?[A-Za-z][^<>]*>/;
 const PAY_PREFIX_RE = /^Payment method\s*/i;
 const PAY_SUFFIX_RE = /\s*View related transactions.*$/i;
 const CARD_PATCH_RE =
 	/(Visa|Mastercard|Amex|Discover|Diners|Unknown Credit Card|Credit Card|Debit Card)ending in/gi;
 const CARD_ONLY_RE =
-	/((?:Visa|Mastercard|Amex|Discover|Diners|Unknown Credit Card|Credit Card|Debit Card) ending in \d{3,5})/i;
+	/\b(Visa|Mastercard|Amex|Discover|Diners|Unknown Credit Card|Credit Card|Debit Card)\s+ending in\s+(?:[•●*xX]{2,}\s*)?(\d{3,5})(?!\d)/i;
 const UNABLE_RE = /Unable to display payment details/i;
 // Script or markup that reached a text node is never a payment method.
 const CODE_LIKE_RE = /[{};<>]|=>|\bfunction\b|\bwindow\.|\bdocument\./;
@@ -315,8 +316,8 @@ function parsePaymentMethod(payEl: Element | null): string | null {
 		.replace(CARD_PATCH_RE, "$1 ending in")
 		.trim();
 	const cardOnly = raw.match(CARD_ONLY_RE);
-	if (cardOnly?.[1]) {
-		return cardOnly[1];
+	if (cardOnly?.[1] && cardOnly[2]) {
+		return `${cardOnly[1]} ending in ${cardOnly[2]}`;
 	}
 	if (raw && !UNABLE_RE.test(raw) && !CODE_LIKE_RE.test(raw)) {
 		return raw.slice(0, PAY_METHOD_MAX_LEN);
@@ -719,7 +720,11 @@ export function parseOrderDetailDom(
 	} else {
 		const alertsEl = od.querySelector('[data-component="alerts"]');
 		const alertText = normText(alertsEl);
-		if (alertText && alertText.length < STATUS_MAX_LEN) {
+		if (
+			alertText &&
+			alertText.length < STATUS_MAX_LEN &&
+			!STATUS_MARKUP_RE.test(alertText)
+		) {
 			status_detail = alertText;
 		}
 	}
