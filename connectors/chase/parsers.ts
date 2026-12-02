@@ -393,6 +393,28 @@ function amountTokenCents(raw: string, text: string): number | null {
 	return Number.isFinite(n) ? Math.round(n * CENTS_MULTIPLIER) * sign : null;
 }
 
+/**
+ * The amount is the first money token that fills a whole column: the
+ * description can mention other amounts, and a balance column can follow the
+ * amount. Without such a column, the last token is the amount, because
+ * description text comes before it.
+ */
+function findAmountColumn(text: string): RegExpExecArray | undefined {
+	let last: RegExpExecArray | undefined;
+	for (const found of text.matchAll(new RegExp(AMOUNT_RE.source, "g"))) {
+		const before = text.slice(0, found.index).trimEnd();
+		const after = text.slice(found.index + found[0].length).trimStart();
+		if (
+			(before === "" || before.endsWith(",")) &&
+			(after === "" || after.startsWith(","))
+		) {
+			return found;
+		}
+		last = found;
+	}
+	return last;
+}
+
 function inferActivityStatus(text: string): CurrentActivityStatus {
 	if (PENDING_RE.test(text)) {
 		return "pending";
@@ -475,8 +497,7 @@ function parseMdsActivityDataValues(
 			? firstComma + 1
 			: 0;
 	const afterDate = normalizedRaw.slice(searchStart);
-	let amountMatch: RegExpExecArray | undefined;
-	for (const found of afterDate.matchAll(new RegExp(AMOUNT_RE.source, "g"))) amountMatch = found;
+	const amountMatch = findAmountColumn(afterDate);
 	if (!amountMatch) return null;
 	const amountOffset = searchStart + amountMatch.index;
 	// Extract before splitting: commas inside a dollar amount are not columns.
