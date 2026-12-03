@@ -103,6 +103,44 @@ test("parseDomOrderCards does not join an ISO fraction across blocks or onto a c
 	assert.equal(complete[0]?.currency, "USD");
 });
 
+test("parseDomOrderCards preserves the decimal in an inline ISO price", () => {
+	const [order] = parseDomOrderCards(
+		'<div class="order-card"><a href="/orders/inline-iso">Acme Goods</a><div><span>12</span><span>.50</span><span>USD</span></div><div>Shipped</div></div>',
+	);
+	assert.equal(order?.totalCents, 1250);
+	assert.equal(order?.currency, "USD");
+});
+
+test("parseDomOrderCards preserves whole ISO and dollar-inline prices", () => {
+	for (const price of ["12.50 USD", "<span>$12</span><span>.50</span>"]) {
+		const [order] = parseDomOrderCards(`<div class="order-card"><a href="/orders/split-control">Shop</a><div>${price}</div></div>`);
+		assert.equal(order?.totalCents, 1250);
+		assert.equal(order?.currency, "USD");
+	}
+});
+
+test("parseDomOrderCards reads a decimal price in its own block as cents", () => {
+	const [order] = parseDomOrderCards(
+		'<div class="order-card"><a href="/orders/separate-blocks">Shop</a><div>12</div><div>.50 USD</div></div>',
+	);
+	assert.equal(order?.totalCents, 50);
+	assert.equal(order?.currency, "USD");
+});
+
+test("parseDomOrderCards joins a split ISO price only when the integer is its own fragment", () => {
+	for (const { fields, totalCents } of [
+		{ fields: "<span>12</span><span>.50 USD</span>", totalCents: 1250 },
+		{ fields: "<span>Order 12</span><span>.50 USD</span>", totalCents: 50 },
+		{ fields: "<span>.50 USD</span>", totalCents: 50 },
+	]) {
+		const [order] = parseDomOrderCards(
+			`<div class="order-card"><a href="/orders/split-fragments">Shop</a><div>${fields}</div></div>`,
+		);
+		assert.equal(order?.totalCents, totalCents, fields);
+		assert.equal(order?.currency, "USD");
+	}
+});
+
 test("parseDomOrderCards keeps two orders that read the same but have different order links", () => {
 	const card = (id: string) =>
 		`<div class="order-card"><a href="/orders/${id}">Acme Goods</a><div><span>$12.50</span> <span>2 items</span></div><div>Delivered</div></div>`;
