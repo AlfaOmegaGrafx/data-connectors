@@ -89,6 +89,29 @@ test("items schema rejects a non-numeric id (String(item_id) regression)", () =>
 	);
 });
 
+test("items schema preserves a 30-digit legacy ID as text", () => {
+	const id = "900719925474099199999999999999";
+	const valid = itemsSchema.safeParse({ ...ITEM_RECORD, id });
+	assert.ok(valid.success);
+	assert.equal(valid.data.id, id);
+	assert.equal(
+		itemsSchema.safeParse({ ...ITEM_RECORD, id: id + "0" }).success,
+		false,
+	);
+});
+
+test("validateRecord identifies the malformed tag rather than accepting the entire item", () => {
+	const result = validateRecord("items", {
+		...ITEM_RECORD,
+		tags: ["synthetic", 7],
+	});
+	assert.equal(result.ok, false);
+	assert.deepEqual(
+		result.issues.map((issue) => issue.path),
+		["tags.1"],
+	);
+});
+
 test("items schema rejects an out-of-range status code (API drift)", () => {
 	assert.equal(
 		itemsSchema.safeParse({ ...ITEM_RECORD, status: "3" }).success,
