@@ -93,6 +93,31 @@ test("transcripts schema accepts a contract-shaped record", () => {
 	assert.ok(result.success, JSON.stringify(result.error?.issues));
 });
 
+test("videos schema rejects a fractional duration but accepts zero", () => {
+	const row = { ...VIDEO_RECORD, share_url: null, duration_seconds: 1.5 };
+	const result = videosSchema.safeParse(row);
+	assert.equal(result.success, false);
+	assert.equal(result.error?.issues[0]?.path[0], "duration_seconds");
+	assert.equal(
+		videosSchema.safeParse({ ...row, duration_seconds: 0 }).success,
+		true,
+	);
+});
+
+test("videos schema distinguishes a missing view count from an explicit null", () => {
+	const row: Partial<typeof VIDEO_RECORD> = { ...VIDEO_RECORD };
+	delete row.view_count;
+	delete row.share_url;
+	const result = videosSchema.safeParse({ ...row, share_url: null });
+	assert.equal(result.success, false);
+	assert.equal(result.error?.issues[0]?.path[0], "view_count");
+	assert.equal(
+		videosSchema.safeParse({ ...row, share_url: null, view_count: null })
+			.success,
+		true,
+	);
+});
+
 test("videos schema rejects a negative view_count", () => {
 	assert.equal(
 		videosSchema.safeParse({ ...VIDEO_RECORD, view_count: -1 }).success,
