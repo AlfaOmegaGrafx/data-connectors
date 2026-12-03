@@ -433,6 +433,29 @@ test("collectShopify emits a RECORD per order then a STATE, in order", async () 
 	assert.ok(last && last.kind === "message" && last.message.type === "STATE");
 });
 
+test("Shopify parser distinguishes an explicitly absent merchant from an unreadable reference", async () => {
+	const { parseOrderRef } = await import("./parsers.ts");
+	const ref = "Order:fixture";
+	const base = { id: "fixture", createdAt: null, displayStatus: null,
+		effectiveTotalPrice: null, totalItemCount: null, lineItems: null };
+	const explicit = parseOrderRef({ [ref]: { ...base, shop: null } }, ref);
+	assert.ok(explicit);
+	assert.equal(explicit.merchantName, null);
+	assert.equal(parseOrderRef({ [ref]: { ...base, shop: { __ref: "Shop:missing-fixture" } } }, ref), null);
+});
+
+test("Shopify parser distinguishes explicitly absent item titles from an unreadable reference", async () => {
+	const { parseOrderRef } = await import("./parsers.ts");
+	const ref = "Order:fixture";
+	const item = "Item:fixture";
+	const order = { id: "fixture", createdAt: null, displayStatus: null, effectiveTotalPrice: null,
+		totalItemCount: null, shop: null, lineItems: { nodes: [{ __ref: item }] } };
+	const explicit = parseOrderRef({ [ref]: order, [item]: { productTitle: null } }, ref);
+	assert.ok(explicit);
+	assert.deepEqual(explicit.lineItemTitles, []);
+	assert.equal(parseOrderRef({ [ref]: order }, ref), null);
+});
+
 test("collectShopify emits RECORD data matching the field contract (order_number, line_item_titles, detail_url)", async () => {
 	const { emit, emitRecord, emitted } = makeRecordingEmit(validateRecord);
 	await collectShopify({
