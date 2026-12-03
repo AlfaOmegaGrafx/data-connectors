@@ -429,6 +429,32 @@ test("usage_limits emits one record per reported limit", async () => {
 	assert.equal(drifted.skips()[0]?.reason, "parse_error");
 });
 
+for (const [status, reason, action, retryable] of [
+	[404, "not_available", "not_retriable", false],
+	[503, "http_error", "retry_by_runtime", true],
+] as const) {
+	test(`usage HTTP ${status} does not replace the last usable snapshot`, async () => {
+		const h = harness([], {
+			streams: ["usage_limits"],
+			route: (url) =>
+				url.pathname.endsWith("/usage") ? { status, body: null } : undefined,
+		});
+		await collectAnthropicLive(h.ctx);
+		assert.deepEqual(h.of("usage_limits"), []);
+		assert.deepEqual(h.states("usage_limits"), []);
+		assert.ok(h.emitted.every((event) => event.type !== "DETAIL_COVERAGE"));
+		assert.deepEqual(h.skips(), [
+			{
+				type: "SKIP_RESULT",
+				stream: "usage_limits",
+				reason,
+				message: `usage http ${status}`,
+				recovery_hint: { action, retryable },
+			},
+		]);
+	});
+}
+
 test("parsers: plan family, usage fallback and message edge cases", () => {
 	assert.equal(planTypeOf({ capabilities: ["chat", "claude_pro"] }), "pro");
 	assert.equal(planTypeOf({ capabilities: ["raven", "chat"] }), "team");
