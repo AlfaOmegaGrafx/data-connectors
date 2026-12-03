@@ -4991,7 +4991,7 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/whatsapp/chat-identity-reconciliation.test.ts",
-			line: 242,
+			line: 267,
 			column: 23,
 			category: "test_assertion_sequencing",
 			note: "runImport(): test drives/asserts an ordered per-case side effect (each run's STATE cursor is threaded into the next run to prove the per-identityKey alias cap accumulates and plateaus correctly across 25 sequential imports)",
