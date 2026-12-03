@@ -257,6 +257,22 @@ test("parseFareBreakdown: returns an empty array for missing/empty input", () =>
 	assert.deepEqual(parseFareBreakdown("<html>no fare lines here</html>"), []);
 });
 
+test("activityTripId: skips unavailable buttons before a usable trip link", () => {
+	assert.equal(
+		activityTripId({
+			buttons: [{}, { url: "/help" }, { url: "/trips/def-456" }],
+		}),
+		"def-456",
+	);
+});
+
+test("parseFareBreakdown: does not combine labels and amounts with different item keys", () => {
+	const html =
+		'<span data-testid="fare_line_item_label_example">Example</span>' +
+		'<span data-testid="fare_line_item_amount_other">$2</span>';
+	assert.deepEqual(parseFareBreakdown(html), []);
+});
+
 test("receiptRecord: builds a full detail record from fare_breakdown lines", () => {
 	const fareBreakdown = [
 		{ amountRaw: "€40.95", label: "Trip fare", slug: "trip_fare" },
