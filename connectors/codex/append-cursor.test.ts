@@ -29,11 +29,13 @@
  */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
 	appendFile,
 	chmod,
 	mkdir,
 	mkdtemp,
+	readFile,
 	rename,
 	rm,
 	symlink,
@@ -45,9 +47,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { EmittedMessage } from "../../packages/polyfill-connectors/src/connector-runtime.ts";
 import { runConnectorProtocolSubprocess } from "../../packages/polyfill-connectors/src/test-harness.ts";
+import { CodexArtifactLedger } from "./artifact-ledger.ts";
 import { scanRollouts } from "./index.ts";
 import { epochToIso } from "./parsers.ts";
-import type { RolloutJsonlGap, RolloutSourceGap } from "./types.ts";
+import type { RolloutFileCursor, RolloutJsonlGap, RolloutSourceGap } from "./types.ts";
 
 test("unrepresentable Codex thread epochs are treated as missing timestamps", () => {
 	assert.equal(epochToIso(Number.MAX_SAFE_INTEGER), null);
@@ -143,6 +146,50 @@ async function writeRollout(
 	await writeFile(path, body);
 	return path;
 }
+
+test("Codex cursor only keeps capture proof for committed bytes", async (t) => {
+	const codexHome = await mkdtemp(join(tmpdir(), "pdpp-codex-capture-prefix-"));
+	t.after(() => rm(codexHome, { recursive: true, force: true }));
+	const committed = jsonl([sessionMetaLine()]);
+	const tail = '{"type":';
+	const file = `rollout-2026-04-15T00-00-00-${SESSION_ID}.jsonl`;
+	const check = async (body: string, markerExpected: boolean) => {
+		await writeRollout(codexHome, OLD_DATE_DIR, file, body);
+		const newFileCursors: Record<string, RolloutFileCursor> = {};
+		const digest = createHash("sha256").update(body).digest("hex");
+		let captures = 0;
+		// Fake storage only; the real scanner parses the fixture and commits its cursor.
+		await scanRollouts({
+			activeQuietMs: 0,
+			captureLedger: new CodexArtifactLedger({ enabled: true }),
+			captureFile: async ({ path }) => {
+				captures++;
+				assert.equal(await readFile(path, "utf8"), body);
+				return { status: "captured", sha256: digest };
+			},
+			emitRecord: () => {},
+			fileCursors: {},
+			fileMtimes: {},
+			newFileCursors,
+			newMtimes: {},
+			requested: new Map([["messages", { name: "messages" }]]),
+			roots: [{ baseDir: join(codexHome, "sessions"), label: "sessions" }],
+			rolloutAggregates: new Map(),
+			scanStartedAtMs: Date.now(),
+			seenCursorKeysThisScan: new Set(),
+			sourceGaps: {},
+		});
+		assert.equal(captures, markerExpected ? 1 : 0);
+		assert.equal(Object.values(newFileCursors).length, 1);
+		const cursor = Object.values(newFileCursors)[0];
+		assert.ok(cursor);
+		assert.equal(cursor.offset_bytes, Buffer.byteLength(committed));
+		assert.equal(cursor.size_bytes, Buffer.byteLength(committed));
+		assert.equal(cursor.captured_sha256, markerExpected ? digest : undefined);
+	};
+	await check(committed, true);
+	await check(committed + tail, false);
+});
 
 async function runCodex(input: {
 	codexHome: string;

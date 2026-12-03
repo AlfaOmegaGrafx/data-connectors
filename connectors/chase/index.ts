@@ -1588,6 +1588,7 @@ export async function emitAccountsStream(
 	deps: EmitDeps,
 	filteredAccounts: readonly ChaseAccount[],
 	fingerprintCursor?: FingerprintCursor,
+	fullInventory = true,
 ): Promise<void> {
 	// `covered` is the in-boundary accounts this run accounted for: emitted plus
 	// suppressed-because-unchanged. Counted independently at the loop site from
@@ -1643,9 +1644,10 @@ export async function emitAccountsStream(
 			covered,
 		}),
 	);
-	// Accounts enumeration is a full dashboard scan: prune fingerprints for
-	// accounts no longer present so a re-added account re-emits.
-	fingerprintCursor.dropUnseenIds();
+	// A scoped subset does not prove that an unselected account is absent.
+	if (fullInventory) {
+		fingerprintCursor.dropUnseenIds();
+	}
 	const cursor: Record<string, unknown> = { fetched_at: deps.emittedAt };
 	if (fingerprintCursor.size() > 0) {
 		cursor.fingerprints = fingerprintCursor.toState();
@@ -3051,12 +3053,12 @@ export async function runStatements(
 		}
 		await emitStatementDetailCoverage(deps, outcomes);
 
-		// Statements is a full scan of the documents index: prune fingerprints
-		// (and the carried hydration pointers, in lockstep) for statements no
-		// longer listed so a re-appearance re-emits and a delisted statement
-		// stops being carried forever.
-		fingerprintCursor?.dropUnseenIds();
-		hydrationCursor?.dropUnseenIds();
+		// An unseen statement proves deletion only after a complete index scan.
+		// Row filters, time windows and errors must preserve prior cursor entries.
+		if (outcomes.length === rows.length) {
+			fingerprintCursor?.dropUnseenIds();
+			hydrationCursor?.dropUnseenIds();
+		}
 		const cursor: Record<string, unknown> = { fetched_at: deps.emittedAt };
 		if (fingerprintCursor && fingerprintCursor.size() > 0) {
 			cursor.fingerprints = fingerprintCursor.toState();
@@ -3311,6 +3313,7 @@ if (isMainModule(import.meta.url)) {
 						deps,
 						filteredAccounts,
 						accountsFingerprintCursor,
+						filteredAccounts.length === accounts.length,
 					);
 				}
 

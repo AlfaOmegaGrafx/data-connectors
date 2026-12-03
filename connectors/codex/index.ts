@@ -1676,7 +1676,7 @@ interface RolloutRoot {
 interface ScanRolloutsArgs {
 	sourceGaps: Record<string, RolloutSourceGap>;
 	activeQuietMs: number;
-	/** Artifact spool + outbox for full-fidelity body capture. Null disables it. */
+	captureFile?: RolloutBodyCapture;
 	captureContext?: ArtifactCaptureContext | null;
 	/** Bodies still owed, kept off the committed cursor so they retry. */
 	captureLedger?: CodexArtifactLedger | null;
@@ -1930,7 +1930,13 @@ async function processRolloutEntry(
 			args.captureLedger?.enabled &&
 			!args.captureLedger.isSettled(cursorKey, cursor?.captured_sha256)
 		) {
-			const captured = await captureRolloutBody(args, entry.path, cursorKey);
+			const captured = await captureRolloutBody(
+				args,
+				entry.path,
+				cursorKey,
+				undefined,
+				{ size: st.size, mtimeMs: st.mtimeMs },
+			);
 			if (cursor) {
 				args.newFileCursors[cursorKey] = {
 					...cursor,
@@ -2007,14 +2013,15 @@ async function processRolloutEntry(
 	});
 
 	const builtCursor = await buildFileCursorAfterParse(entry.path, result);
-	// Capture AFTER the parse commits its offset, so the digest covers a file
-	// that already has a committed boundary, and BEFORE the cursor is written,
-	// so a failed capture leaves no marker and the next run retries.
+	// Capture the whole file after parsing. It may still include an uncommitted
+	// tail; the cursor only advertises this digest if it proves the committed
+	// prefix, so missing or mismatched proof can retry on the next run.
 	const captured = await captureRolloutBody(
 		args,
 		entry.path,
 		cursorKey,
 		result.sessionId,
+		{ size: builtCursor.offset_bytes, mtimeMs: builtCursor.mtime_ms },
 	);
 	// The prior digest may be carried forward ONLY when the bytes it vouches for
 	// are still the bytes this cursor describes. `captured_sha256` is defined as
@@ -2041,7 +2048,11 @@ async function processRolloutEntry(
 	const priorStillDescribesFile =
 		cursor !== undefined &&
 		builtCursor.size_bytes === cursor.size_bytes &&
-		builtCursor.mtime_ms === cursor.mtime_ms
+		builtCursor.mtime_ms === cursor.mtime_ms &&
+		fileStillAtRolloutBoundary(entry.path, {
+			size: builtCursor.offset_bytes,
+			mtimeMs: builtCursor.mtime_ms,
+		})
 			? cursor.captured_sha256
 			: undefined;
 	const marker = args.captureLedger?.capturedMarker(
@@ -2050,7 +2061,7 @@ async function processRolloutEntry(
 	);
 	args.newFileCursors[cursorKey] = {
 		...builtCursor,
-		...(marker !== undefined ? { captured_sha256: marker } : {}),
+		...(await captureProof(entry.path, builtCursor.size_bytes, marker)),
 	};
 	args.newMtimes[entry.path] = mtime;
 	delete args.sourceGaps[entry.path];
@@ -2065,22 +2076,43 @@ async function processRolloutEntry(
  * Failures are reported, never thrown: one unreadable rollout must not abort a
  * whole scan, and the ledger keeps the obligation visible.
  */
+function fileStillAtRolloutBoundary(
+	path: string,
+	boundary: { size: number; mtimeMs: number },
+): boolean {
+	try {
+		const current = statSync(path);
+		return (
+			current.size === boundary.size && current.mtimeMs === boundary.mtimeMs
+		);
+	} catch {
+		return false;
+	}
+}
+
 async function captureRolloutBody(
 	args: ScanRolloutsArgs,
 	path: string,
 	cursorKey: string,
-	sessionId?: string | null,
+	sessionId: string | null | undefined,
+	boundary: { size: number; mtimeMs: number },
 ): Promise<string | undefined> {
-	if (!args.captureLedger?.enabled) {
+	if (
+		!args.captureLedger?.enabled ||
+		!fileStillAtRolloutBoundary(path, boundary)
+	) {
 		return undefined;
 	}
-	const result = await captureFileArtifact({
+	const result = await (args.captureFile ?? captureFileArtifact)({
 		context: args.captureContext ?? null,
 		mimeType: ROLLOUT_MIME_TYPE,
 		path,
 		recordKey: cursorKey,
 		stream: "sessions",
 	});
+	// A writer could append while capture streamed the path. Never settle the
+	// ledger or publish a session digest for an observation that changed.
+	if (!fileStillAtRolloutBoundary(path, boundary)) return undefined;
 	args.captureLedger.record(cursorKey, result.status, result.sha256);
 	// Surface the outcome on the session record. The aggregate is written during
 	// the parse, which runs before capture, so this is the point at which the
@@ -3331,6 +3363,26 @@ function releaseArtifactStore(
 				closeError instanceof Error ? closeError.message : String(closeError)
 			}`,
 		);
+	}
+}
+
+type RolloutBodyCapture = (
+	input: Parameters<typeof captureFileArtifact>[0],
+) => Promise<Pick<Awaited<ReturnType<typeof captureFileArtifact>>, "status" | "sha256">>;
+
+async function captureProof(
+	path: string,
+	committedBytes: number,
+	candidate: string | undefined,
+): Promise<{ captured_sha256?: string }> {
+	if (candidate === undefined) return {};
+	try {
+		return (await hashFilePrefix(path, committedBytes)) === candidate
+			? { captured_sha256: candidate }
+			: {};
+	} catch {
+		// A failed proof must not advance the capture marker or abort the scan.
+		return {};
 	}
 }
 

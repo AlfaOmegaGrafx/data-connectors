@@ -84,8 +84,14 @@ function cardText(node: Node): string {
 			const fragment = current.nodeValue ?? "";
 			// SHOP_MONEY_RE accepts $ as its only currency symbol. A completed
 			// fraction or a block boundary must not absorb the next numeric field.
-			const continuesPrice = /(?:^|\s)\$[\d,]*(?:\.\d{0,1})?$/.test(text)
+			const continuesDollarPrice = /(?:^|\s)\$[\d,]*(?:\.\d{0,1})?$/.test(text)
 				&& /^[\d.]/.test(fragment);
+			// An ISO-suffix amount split as "12" + ".50 USD" keeps its cents:
+			// integer at the previous boundary, fraction and unit in the next
+			// fragment. A block boundary leaves a space, so it cannot join.
+			const continuesIsoPrice = /(?:^|\s)[\d,]+$/.test(text)
+				&& /^\.\d{1,2}\s*(?:USD|EUR|GBP|CAD)\b/i.test(fragment);
+			const continuesPrice = continuesDollarPrice || continuesIsoPrice;
 			if (!continuesPrice) text += " ";
 			text += fragment;
 			return;
@@ -130,14 +136,19 @@ export function parseDomOrderCards(html: string): ParsedOrder[] {
 			) ?? link;
 		const text = cardText(card);
 		if (text.length < 10) continue;
-		const key = text.slice(0, 120);
-		if (seen.has(key)) continue;
 		const money = text.match(SHOP_MONEY_RE);
 		const itemCount = text.match(SHOP_ITEM_COUNT_RE);
 		if (!money && !itemCount) continue;
-		seen.add(key);
 
 		const orderUrl = resolveCardOrderUrl(card, url);
+		// Two orders can read the same (same shop, same total, same item count);
+		// their order links are what tell them apart, so key on the link and use
+		// the visible text only when the card has no order link of its own.
+		const key = /\/orders?\//.test(orderUrl.pathname)
+			? canonicalShopUrl(orderUrl.href)
+			: text.slice(0, 120);
+		if (seen.has(key)) continue;
+		seen.add(key);
 
 		const merchantName =
 			(card.textContent ?? "")

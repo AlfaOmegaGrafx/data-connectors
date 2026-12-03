@@ -154,6 +154,29 @@ test("the run starts under the shipped manifest: no timeRangeField override", ()
 	assert.equal(resolver("channels"), null);
 });
 
+test("a message and its details are emitted once when two teams see the same channel", async () => {
+	const streams = ["messages", "message_attachments", "reactions", "files"];
+	const single = harness(streams);
+	const singleApi = await run(single);
+	const shared = harness(streams);
+	const api = fakeApi();
+	await collectSlackBrowser(
+		shared.ctx,
+		{ api, concurrency: 1, now: () => FIXTURE_NOW },
+		[TEAM, { ...TEAM, id: "T0987654321" }],
+		DEFAULT_OPTIONS,
+	);
+	// The fixture exposes the same history independently to both teams.
+	const channel = "C0123456789";
+	assert.equal(historyCalls(api, channel).length, 2 * historyCalls(singleApi, channel).length);
+	for (const stream of ["messages", "message_attachments", "reactions", "files"]) {
+		assert.ok(single.of(stream).length > 0, stream);
+		assert.deepEqual(shared.of(stream).map((row) => row.id), single.of(stream).map((row) => row.id), stream);
+	}
+	assert.ok(shared.of("messages").some((record) => record.id === "C0123456789:1790450000.000200"));
+	assert.ok(shared.of("messages").some((record) => record.id === "C0123456789:1790400000.000100"));
+});
+
 test("a first run reads the window, active threads, and the directory, then checkpoints", async () => {
 	const h = harness(ALL_STREAMS);
 	const api = await run(h);
@@ -910,6 +933,32 @@ test("a replies answer this connector cannot parse fails the run closed", async 
 		"no coverage claims a conversation the run could not read",
 	);
 });
+
+for (const [method, channel] of [
+	["conversations.history", "C0987654321"],
+	["conversations.replies", "C0123456789"],
+] as const) {
+	test(`${method} with more pages but no cursor is a gap, not a checkpoint`, async () => {
+		const h = harness(ALL_STREAMS);
+		await run(
+			h,
+			fakeApi((call) =>
+				call.method === method && call.params.channel === channel
+					? {
+							ok: true,
+							messages: [{ type: "message", ts: "1790450000.000700" }],
+							has_more: true,
+						}
+					: undefined,
+			),
+		);
+		const [gap] = h.gaps();
+		assert.equal(gap?.record_key, channel);
+		assert.equal(gap?.reason, "temporary_unavailable");
+		const cursor = h.state("messages")?.channel_last_ts as Record<string, string>;
+		assert.equal(cursor[channel], undefined, "the unread tail must stay eligible");
+	});
+}
 
 test("a conversation whose history never says it ends is a gap, not a cursor", async () => {
 	const h = harness(ALL_STREAMS);

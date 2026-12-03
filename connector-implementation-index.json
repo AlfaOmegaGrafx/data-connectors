@@ -15,7 +15,7 @@
 				},
 				"connector_key": "amazon",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/amazon",
-				"version": "0.2.31",
+				"version": "0.2.32",
 				"display_name": "Amazon",
 				"brand": {
 					"icon": "icon.svg",
@@ -3788,7 +3788,7 @@
 				},
 				"connector_key": "character-ai",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/character-ai",
-				"version": "0.1.10",
+				"version": "0.1.11",
 				"display_name": "Character.AI",
 				"brand": {
 					"icon": "icon.svg",
@@ -4062,7 +4062,7 @@
 				},
 				"connector_key": "chase",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/chase",
-				"version": "0.2.25",
+				"version": "0.2.26",
 				"display_name": "Chase",
 				"brand": {
 					"icon": "icon.svg",
@@ -7394,7 +7394,7 @@
 				},
 				"connector_key": "codex",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/codex",
-				"version": "0.3.17",
+				"version": "0.3.18",
 				"display_name": "OpenAI Codex CLI",
 				"brand": {
 					"icon": "icon.svg",
@@ -14525,7 +14525,7 @@
 				},
 				"connector_key": "google-takeout",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/google-takeout",
-				"version": "0.1.29",
+				"version": "0.1.30",
 				"display_name": "Google Takeout",
 				"brand": {
 					"icon": "icon.svg",
@@ -14838,6 +14838,8 @@
 				"reason_display_messages": {
 					"directory_read_failed": "We couldn't read a folder in your Google Takeout export",
 					"history_not_found": "We couldn't find any history to import",
+					"location_records_malformed": "Your Google Takeout location history file is in a format we couldn't read, so no locations were imported",
+					"photo_event_time_missing": "We skipped some photos or videos that have no usable date or time",
 					"photos_not_found": "We couldn't find your Google Photos export",
 					"records_not_found": "We didn't find any records to import"
 				}
@@ -15319,7 +15321,7 @@
 				},
 				"connector_key": "heb",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/heb",
-				"version": "0.6.32",
+				"version": "0.6.33",
 				"display_name": "H-E-B",
 				"brand": {
 					"icon": "icon.svg",
@@ -16276,7 +16278,7 @@
 				},
 				"connector_key": "imessage",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/imessage",
-				"version": "0.1.27",
+				"version": "0.1.28",
 				"display_name": "iMessage (macOS)",
 				"brand": {
 					"icon": "icon.svg",
@@ -17433,7 +17435,7 @@
 				},
 				"connector_key": "jellyfin",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/jellyfin",
-				"version": "0.2.22",
+				"version": "0.2.23",
 				"display_name": "Jellyfin",
 				"brand": {
 					"icon": "icon.svg",
@@ -17693,7 +17695,7 @@
 				},
 				"connector_key": "linkedin",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/linkedin",
-				"version": "0.3.47",
+				"version": "0.3.48",
 				"display_name": "LinkedIn",
 				"brand": {
 					"icon": "icon.svg",
@@ -19100,7 +19102,7 @@
 				},
 				"connector_key": "muse",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/muse",
-				"version": "0.1.15",
+				"version": "0.1.16",
 				"display_name": "Muse (Meta)",
 				"brand": {
 					"icon": "icon.svg",
@@ -19717,7 +19719,7 @@
 				},
 				"connector_key": "netflix-export",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/netflix-export",
-				"version": "0.1.32",
+				"version": "0.1.33",
 				"display_name": "Netflix Export",
 				"brand": {
 					"icon": "icon.svg",
@@ -22314,7 +22316,7 @@
 				},
 				"connector_key": "reddit",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/reddit",
-				"version": "0.4.10",
+				"version": "0.4.11",
 				"display_name": "Reddit",
 				"brand": {
 					"icon": "icon.svg",
@@ -23114,7 +23116,7 @@
 				},
 				"connector_key": "shopify",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/shopify",
-				"version": "0.2.41",
+				"version": "0.2.42",
 				"display_name": "Shopify Shop",
 				"brand": {
 					"icon": "icon.svg",
@@ -25161,7 +25163,7 @@
 				},
 				"connector_key": "slack-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/slack-browser",
-				"version": "0.1.9",
+				"version": "0.1.10",
 				"display_name": "Slack (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -29465,7 +29467,7 @@
 				},
 				"connector_key": "venmo",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/venmo",
-				"version": "0.2.33",
+				"version": "0.2.34",
 				"display_name": "Venmo",
 				"brand": {
 					"icon": "icon.svg",
@@ -31017,7 +31019,7 @@
 				},
 				"connector_key": "whoop",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/whoop",
-				"version": "0.1.30",
+				"version": "0.1.31",
 				"display_name": "WHOOP",
 				"brand": {
 					"icon": "icon.svg",
@@ -31931,7 +31933,7 @@
 				},
 				"connector_key": "x-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/x-browser",
-				"version": "0.1.24",
+				"version": "0.1.25",
 				"display_name": "X (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -32630,7 +32632,7 @@
 				},
 				"connector_key": "ynab",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/ynab",
-				"version": "0.3.27",
+				"version": "0.3.28",
 				"display_name": "YNAB",
 				"brand": {
 					"icon": "icon.svg",

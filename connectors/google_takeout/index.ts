@@ -166,7 +166,7 @@ async function collectLocationHistory(
 	const stream = "location_history";
 	const file = resolveLocationFile(importDir);
 	const json = (file ? await readJsonIf(file) : null) as LocationFile | null;
-	if (!json?.locations) {
+	if (json?.locations === undefined) {
 		await emitCoverageProgress(emit, {
 			reason: "records_not_found",
 			status: "missing",
@@ -178,6 +178,16 @@ async function collectLocationHistory(
 			reason: "records_not_found",
 			message:
 				"Google Takeout location records were not found in the configured import directory",
+		});
+		return;
+	}
+	if (!Array.isArray(json.locations)) {
+		await emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason: "location_records_malformed",
+			message:
+				"Google Takeout location records were not an array. Export the location records again and retry.",
 		});
 		return;
 	}
@@ -348,10 +358,9 @@ async function resolveSidecarMetadata(
  * Resolve a media file's event timestamp. Prefers sidecar metadata; falls
  * back to filesystem mtime (stable across re-runs) rather than "now" when
  * no sidecar or usable timestamp exists — a missing sidecar is expected
- * (edited variants, export gaps), not an error. Returns null when the file
- * can't be stat'd either: `event_time` is the manifest's semantic-time
- * source, so the run clock would date the photo to the import, not the
- * moment it was taken. Caller skips the file.
+ * (edited variants, export gaps), not an error. A failed stat leaves the
+ * discovered photo unread and must prevent the scan from checkpointing.
+ * Return null only for an unusable mtime; never substitute the run clock.
  */
 async function resolvePhotoEventTimeMs(
 	file: DiscoveredPhotoFile,
@@ -361,8 +370,10 @@ async function resolvePhotoEventTimeMs(
 	if (fromMetadata) {
 		return fromMetadata;
 	}
-	const stats = await stat(join(file.dir, file.name)).catch(() => null);
-	return stats?.mtimeMs ?? null;
+	const stats = await stat(join(file.dir, file.name)).catch(() => {
+		throw new Error("A discovered photo could not be read for its timestamp.");
+	});
+	return Number.isFinite(stats.mtimeMs) ? stats.mtimeMs : null;
 }
 
 /**
@@ -421,6 +432,8 @@ async function emitPhotos(
 	const stream = "photos";
 	let latest: string | undefined = since;
 	let processedItems = 0;
+	let missingTimeCount = 0;
+	let previouslyCoveredCount = 0;
 	const reportBlobUploadGap = makeBlobUploadGapReporter({
 		connector: "google_takeout",
 		emit,
@@ -436,10 +449,12 @@ async function emitPhotos(
 			reportBlobUploadGap,
 		);
 		if (!record) {
+			missingTimeCount += 1;
 			continue;
 		}
 
 		if (since && record.event_time <= since) {
+			previouslyCoveredCount += 1;
 			continue;
 		}
 
@@ -454,6 +469,19 @@ async function emitPhotos(
 		}
 	}
 
+	if (missingTimeCount > 0) {
+		await emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason: "photo_event_time_missing",
+			message:
+				"Google Takeout skipped photos or videos with no usable date or time.",
+			diagnostics: {
+				missing_time_count: missingTimeCount,
+				previously_covered_count: previouslyCoveredCount,
+			},
+		});
+	}
 	return { latest, processedItems };
 }
 
