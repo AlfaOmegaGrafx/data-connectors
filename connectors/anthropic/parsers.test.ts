@@ -1054,6 +1054,18 @@ test("no text field is ever truncated to a former schema cap", () => {
 	);
 });
 
+test("inline text budget admits an exact-fit ordinary string and refuses one more unit", async () => {
+	const { escapedLengthExceeds } = await import("./safe-escape.ts");
+	assert.equal(escapedLengthExceeds("hello", 5).exceeds, false);
+	assert.equal(escapedLengthExceeds("hello!", 5).exceeds, true);
+});
+
+test("inline text budget counts supplementary Unicode in UTF-16 units", async () => {
+	const { escapedLengthExceeds } = await import("./safe-escape.ts");
+	assert.equal(escapedLengthExceeds("🙂", 2).exceeds, false);
+	assert.equal(escapedLengthExceeds("🙂", 1).exceeds, true);
+});
+
 test("a field whose escaped text is over the inline cap is left absent and counted, never cut", () => {
 	// 3M NULs are 3M raw units but 18M escaped: over the 10M inline cap.
 	const nuls = "\u0000".repeat(3_000_000);
