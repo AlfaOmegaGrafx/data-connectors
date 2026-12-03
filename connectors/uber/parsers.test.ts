@@ -146,6 +146,17 @@ test("parseDurationSeconds: returns null for empty/unparseable input", () => {
 	assert.equal(parseDurationSeconds("unavailable"), null);
 });
 
+test("parseDistanceMeters: zero remains a measured distance in either supported unit", () => {
+	assert.equal(parseDistanceMeters("0", "kilometers"), 0);
+	assert.equal(parseDistanceMeters("0", "miles"), 0);
+	assert.equal(parseDistanceMeters("", "miles"), null);
+});
+
+test("parseDurationSeconds: hour-only and explicit zero are valid durations", () => {
+	assert.equal(parseDurationSeconds("2 hours"), 7200);
+	assert.equal(parseDurationSeconds("0 minutes"), 0);
+});
+
 test("activityTripId: prefers the uuid field", () => {
 	const activity: UberActivity = { uuid: "abc-123" };
 	assert.equal(activityTripId(activity), "abc-123");
