@@ -1100,6 +1100,26 @@ test("collectShopify confirms an empty account with verified page evidence when 
 	assert.equal(skip.reason, "shopify_order_history_evidence_timeout");
 });
 
+test("Shopify parser withholds a row whose display status is malformed", async () => {
+	const { parseOrderRef } = await import("./parsers.ts");
+	const ref = "Order:synthetic-1";
+	const order = { id: "synthetic-1", createdAt: null, displayStatus: null,
+		effectiveTotalPrice: null, totalItemCount: null, shop: null, lineItems: null };
+	assert.ok(parseOrderRef({ [ref]: order }, ref));
+	assert.equal(parseOrderRef({ [ref]: { ...order, displayStatus: {} } }, ref), null);
+});
+
+test("Shopify parser does not turn a blank item count into zero", async () => {
+	const { parseOrderRef } = await import("./parsers.ts");
+	const ref = "Order:synthetic-2";
+	const order = { id: "synthetic-2", createdAt: null, displayStatus: null,
+		effectiveTotalPrice: null, totalItemCount: 0, shop: null, lineItems: null };
+	const explicitZero = parseOrderRef({ [ref]: order }, ref);
+	assert.ok(explicitZero);
+	assert.equal(explicitZero.itemCount, 0);
+	assert.equal(parseOrderRef({ [ref]: { ...order, totalItemCount: " " } }, ref), null);
+});
+
 test("collectShopify fails closed when the empty-state reader is missing or throws", async () => {
 	for (const readVerifiedEmptyState of [undefined, () => Promise.reject(new Error("page closed"))]) {
 		const run = makeRecordingEmit(validateRecord);
