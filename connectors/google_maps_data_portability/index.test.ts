@@ -255,6 +255,76 @@ test("Google Maps Data Portability connector resumes an in-progress archive inst
 	assert.equal(firstRecord.data.archive_job_id, "job-existing");
 });
 
+function pendingArchiveContext() {
+	return makeContext({
+		state: {
+			google_maps_data_portability: {
+				archive_jobs: {
+					"maps.starred_places": {
+						archive_job_id: "fictional-pending",
+						state: "IN_PROGRESS",
+					},
+				},
+			},
+		},
+		streams: [{ name: "archive_jobs", resources: ["maps.starred_places"] }],
+	});
+}
+
+test("a failed poll neither restarts nor checkpoints the pending archive", async () => {
+	const h = pendingArchiveContext();
+	const client = new FakeGoogleDataPortabilityClient();
+	client.getArchiveState = async (jobId) => {
+		client.calls.push({ method: "getArchiveState", input: jobId });
+		throw new Error("synthetic poll failure");
+	};
+	await assert.rejects(
+		collectGoogleMapsDataPortability(h.ctx, {
+			clientFactory: () => client,
+			env: { GOOGLE_DATAPORTABILITY_ACCESS_TOKEN: "synthetic-only" },
+		}),
+		/synthetic poll failure/,
+	);
+	assert.deepEqual(client.calls, [
+		{ method: "checkAccessType" },
+		{ method: "getArchiveState", input: "fictional-pending" },
+	]);
+	assert.deepEqual(h.records, []);
+	assert.equal(
+		h.messages.some((message) => message.type === "STATE"),
+		false,
+	);
+});
+
+test("a rejected archive record does not checkpoint the completed poll", async () => {
+	const h = pendingArchiveContext();
+	const client = new FakeGoogleDataPortabilityClient();
+	const attempted: unknown[] = [];
+	const ctx = {
+		...h.ctx,
+		emitRecord: async (_stream: string, data: RecordData) => {
+			attempted.push(data.state);
+			throw new Error("synthetic sink failure");
+		},
+	};
+	await assert.rejects(
+		collectGoogleMapsDataPortability(ctx, {
+			clientFactory: () => client,
+			env: { GOOGLE_DATAPORTABILITY_ACCESS_TOKEN: "synthetic-only" },
+		}),
+		/synthetic sink failure/,
+	);
+	assert.deepEqual(attempted, ["COMPLETE"]);
+	assert.equal(
+		h.messages.some((message) => message.type === "STATE"),
+		false,
+	);
+	assert.equal(
+		h.messages.some((message) => message.type === "DETAIL_COVERAGE"),
+		false,
+	);
+});
+
 test("Google Maps Data Portability leaves unauthorized resource groups unaccounted", async () => {
 	const fakeClient = new FakeGoogleDataPortabilityClient();
 	const { ctx, messages, records } = makeContext({

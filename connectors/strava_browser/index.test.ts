@@ -22,6 +22,7 @@ import {
 	type StravaCollectContext,
 	TRAINING_URL,
 } from "./index.ts";
+import { parseTrainingActivitiesPage } from "./parsers.ts";
 import { validateRecord } from "./schemas.ts";
 
 /** Run `fn` with diagnostics captured; returns the lines written. */
@@ -273,6 +274,22 @@ const FAST = {
 	transientRetryDelayMs: 0,
 };
 const BOTH = ["activities"];
+
+test("training page parser accepts an explicitly empty inventory", () => {
+	assert.deepEqual(
+		parseTrainingActivitiesPage('{"models":[],"total":0,"perPage":25}'),
+		{ ok: true, models: [], perPage: 25, total: 0 },
+	);
+});
+
+test("training page parser rejects unusable pagination metadata even with an empty list", () => {
+	for (const [total, perPage] of [[0, 0], [0.5, 25]]) {
+		assert.deepEqual(
+			parseTrainingActivitiesPage(JSON.stringify({ models: [], total, perPage })),
+			{ ok: false, message: "The activity list had no usable total or perPage." },
+		);
+	}
+});
 
 test("shares the strava source and its stream names", () => {
 	// The contract identity is asserted against the published declaration in

@@ -14,6 +14,17 @@ import {
 const fixture = (name: string) =>
 	readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
+test("heart-rate responses refuse JSON roots other than an object", () => {
+	for (const body of ["[]", "null", "42"]) {
+		assert.equal(parseHeartRateStream(body), null);
+	}
+});
+
+test("an unreadable primary gear identifier does not hide a valid fallback", () => {
+	assert.equal(activityGearId({ athlete_gear_id: 1.5, bike_id: "456" }), "456");
+	assert.equal(activityGearId({ athlete_gear_id: 1.5, bike_id: -1 }), null);
+});
+
 test("parses calories from the activity detail HTML shape", () => {
 	assert.equal(
 		parseActivityCalories(fixture("activity-detail-synthetic.html")),
@@ -61,6 +72,26 @@ test("reads an activity's exposed gear identifier and preserves absence", () => 
 	assert.equal(activityGearId({ bike_id: "456" }), "456");
 	assert.equal(activityGearId({ athlete_gear_id: null, bike_id: null }), null);
 	assert.equal(activityGearId({ athlete_gear_id: "bike-456" }), null);
+});
+
+test("prefers the primary gear id and falls back when it is unavailable", () => {
+	assert.equal(
+		activityGearId({ athlete_gear_id: "123", bike_id: "456" }),
+		"123",
+	);
+	assert.equal(
+		activityGearId({ athlete_gear_id: "invalid", bike_id: "456" }),
+		"456",
+	);
+});
+
+test("preserves an opaque decimal gear id exactly and omits blank names", () => {
+	const id = "12345678901234567890123";
+	const body = JSON.stringify([
+		{ id, display_name: "  Invented gear  " },
+		{ id: "456", display_name: "  " },
+	]);
+	assert.deepEqual(parseGearNames(body), new Map([[id, "Invented gear"]]));
 });
 
 test("maps only valid ids to displayed owner gear names", () => {

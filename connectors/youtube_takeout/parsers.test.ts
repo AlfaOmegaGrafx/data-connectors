@@ -45,6 +45,20 @@ test("parseCsvRows tolerates no trailing newline", () => {
 	]);
 });
 
+test("parseCsvRows strips the export BOM and handles CRLF separators", () => {
+	assert.deepEqual(parseCsvRows("\uFEFFId,Title\r\ndemo,Sample\r\n"), [
+		["Id", "Title"],
+		["demo", "Sample"],
+	]);
+});
+
+test("parseCsvRows preserves a quoted multiline field and an explicit empty final cell", () => {
+	assert.deepEqual(parseCsvRows('Id,Title,Note\ndemo,"first\nsecond",'), [
+		["Id", "Title", "Note"],
+		["demo", "first\nsecond", ""],
+	]);
+});
+
 test("trimmedOrNull nulls blank strings, never empty string", () => {
 	assert.equal(trimmedOrNull("  "), null);
 	assert.equal(trimmedOrNull(undefined), null);
@@ -177,6 +191,22 @@ test("buildPlaylistRecordFromCsvRow requires a Playlist Id", () => {
 	assert.equal(buildPlaylistRecordFromCsvRow(["No Id"], columns), null);
 });
 
+test("subscription CSV skips an identity-less row but keeps later valid rows", () => {
+	assert.deepEqual(
+		parseSubscriptionsCsv(
+			"Channel Id,Channel Title\n,Unnamed\nchannel-fixture,Named",
+		).map((r) => r.channel_id),
+		["channel-fixture"],
+	);
+});
+
+test("playlist CSV without the identity column does not invent records", () => {
+	assert.deepEqual(
+		parsePlaylistsCsv("Playlist Name,Playlist Visibility\nExample,private"),
+		[],
+	);
+});
+
 test("parsePlaylistItemsCsv maps video ids to a stable per-video record", () => {
 	const text =
 		"Video Id,Playlist Video Creation Timestamp\nvid123,2024-01-01T00:00:00Z\n";
@@ -205,6 +235,34 @@ test("parseLikesCsv and parseWatchLaterCsv map Video Id rows independently", () 
 	assert.notEqual(likes[0]?.id, watchLater[0]?.id);
 });
 
+test("parseSubscriptionsCsv keeps a multiline title in its original channel row", () => {
+	const records = parseSubscriptionsCsv(
+		"\uFEFFChannel Title,Channel Id\r\n" +
+			'"Synthetic\r\nchannel",UC_SYNTH_A\r\n' +
+			"Other channel,UC_SYNTH_B\r\n",
+	);
+	assert.deepEqual(
+		records.map(({ id, channel_title }) => [id, channel_title]),
+		[
+			["UC_SYNTH_A", "Synthetic\r\nchannel"],
+			["UC_SYNTH_B", "Other channel"],
+		],
+	);
+});
+
+test("parsePlaylistItemsCsv scopes video identity to its parent playlist", () => {
+	const csv = "Video Id\nvidSynth123\n";
+	const [first] = parsePlaylistItemsCsv(csv, "PL_SYNTH_A");
+	const [second] = parsePlaylistItemsCsv(csv, "PL_SYNTH_B");
+	assert.ok(first);
+	assert.ok(second);
+	assert.equal(first.video_id, second.video_id);
+	assert.equal(first.playlist_id, "PL_SYNTH_A");
+	assert.equal(second.playlist_id, "PL_SYNTH_B");
+	assert.notEqual(first.id, second.id);
+	assert.equal(parsePlaylistItemsCsv(csv, "PL_SYNTH_A")[0]?.id, first.id);
+});
+
 test("buildLikeRecordFromCsvRow and buildWatchLaterRecordFromCsvRow require a Video Id", () => {
 	const columns = columnsOf(["Something Else"]);
 	assert.equal(buildLikeRecordFromCsvRow(["x"], columns), null);
@@ -225,6 +283,47 @@ test("buildWatchHistoryRecordFromEntry derives video_id via extractVideoId and d
 	assert.equal(record.channel_title, "A Channel");
 	assert.equal(record.view_count, null);
 	assert.equal(record.description, null);
+});
+
+test("watch history keeps two watches of the same video at different times", () => {
+	const titleUrl = "https://www.youtube.com/watch?v=fixtureA123";
+	const first = buildWatchHistoryRecordFromEntry({
+		time: "2025-02-01T10:00:00Z",
+		titleUrl,
+	});
+	const later = buildWatchHistoryRecordFromEntry({
+		time: "2025-02-01T10:05:00Z",
+		titleUrl,
+	});
+	assert.ok(first);
+	assert.ok(later);
+	assert.equal(first.watched_at, "2025-02-01T10:00:00Z");
+	assert.equal(later.watched_at, "2025-02-01T10:05:00Z");
+	assert.equal(first.video_id, later.video_id);
+	assert.notEqual(first.id, later.id);
+});
+
+test("watch history takes channel title and URL from the same first subtitle", () => {
+	const record = buildWatchHistoryRecordFromEntry({
+		time: "2025-02-01T10:00:00Z",
+		titleUrl: "https://www.youtube.com/watch?v=fixtureA123",
+		subtitles: [
+			{
+				name: "Primary Channel",
+				url: "https://www.youtube.com/channel/fixture-primary",
+			},
+			{
+				name: "Secondary Channel",
+				url: "https://www.youtube.com/channel/fixture-secondary",
+			},
+		],
+	});
+	assert.ok(record);
+	assert.equal(record.channel_title, "Primary Channel");
+	assert.equal(
+		record.channel_url,
+		"https://www.youtube.com/channel/fixture-primary",
+	);
 });
 
 test("buildWatchHistoryRecordFromEntry returns null when the shared builder does (no timestamp)", () => {

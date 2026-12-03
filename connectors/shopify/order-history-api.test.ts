@@ -283,6 +283,52 @@ test("a page that says more exist but repeats its cursor ends the walk unproven"
 	assert.equal(hasVerifiedOrdersEnd(cache), false);
 });
 
+test("the reader resets its failure counter after a usable continuation", async () => {
+	const calls: Array<string | null> = [];
+	const responses: OrderHistoryApiReply[] = [
+		{ status: 503, body: null },
+		{ status: 503, body: null },
+		reply([orderNode(ORDER_A)], { hasNextPage: true, endCursor: "next-page" }),
+		{ status: 503, body: null },
+		{ status: 503, body: null },
+		reply([orderNode(ORDER_B)], { hasNextPage: false }),
+	];
+	const reader = createOrderHistoryApiReader({
+		now: () => 0,
+		fetchPage: async ({ after }) => {
+			calls.push(after);
+			const response = responses.shift();
+			assert.ok(response);
+			return response;
+		},
+	});
+	assert.equal(await reader.read(), null);
+	assert.equal(await reader.read(), null);
+	assert.ok(await reader.read());
+	assert.ok(await reader.read());
+	const final = await reader.read();
+	assert.ok(final);
+	assert.deepEqual(extractOrdersWithCoverage(final).orders.map(({ id }) => id), [ORDER_A, ORDER_B]);
+	assert.equal(hasVerifiedOrdersEnd(final), true);
+	assert.deepEqual(calls, [null, null, null, "next-page", "next-page", "next-page"]);
+});
+
+test("a nonterminal page without a continuation cursor cannot prove completeness", async () => {
+	let calls = 0;
+	const reader = createOrderHistoryApiReader({
+		fetchPage: async () => {
+			calls += 1;
+			return reply([orderNode(ORDER_A)], { hasNextPage: true, endCursor: null });
+		},
+	});
+	const cache = await reader.read();
+	assert.ok(cache);
+	assert.equal(hasVerifiedOrdersEnd(cache), false);
+	assert.deepEqual(extractOrdersWithCoverage(cache).orders.map(({ id }) => id), [ORDER_A]);
+	assert.ok(await reader.read());
+	assert.equal(calls, 1);
+});
+
 test("the page ceiling stops the walk with more pages still advertised", async () => {
 	const reader = createOrderHistoryApiReader({
 		maxPages: 2,
@@ -296,6 +342,37 @@ test("the page ceiling stops the walk with more pages still advertised", async (
 	assert.equal(extractOrdersWithCoverage(cache).orders.length, 2);
 	assert.equal(hasNextOrdersPage(cache), true);
 	assert.equal(hasVerifiedOrdersEnd(cache), false);
+});
+
+test("checking empty-history proof before a read neither fetches nor proves emptiness", async () => {
+	let fetches = 0;
+	const reader = createOrderHistoryApiReader({
+		fetchPage: async () => {
+			fetches += 1;
+			return reply([], { hasNextPage: false });
+		},
+	});
+	assert.equal(await reader.provesEmptyHistory(), false);
+	assert.equal(fetches, 0);
+	await reader.read();
+	assert.equal(await reader.provesEmptyHistory(), true);
+	assert.equal(fetches, 1);
+});
+
+test("reading a terminal cache again retains the completed snapshot without another fetch", async () => {
+	let fetches = 0;
+	const reader = createOrderHistoryApiReader({
+		fetchPage: async () => {
+			fetches += 1;
+			return reply([orderNode(ORDER_A)], { hasNextPage: false });
+		},
+	});
+	const first = await reader.read();
+	const second = await reader.read();
+	assert.ok(first && second);
+	assert.deepEqual(second, first);
+	assert.equal(hasVerifiedOrdersEnd(second), true);
+	assert.equal(fetches, 1);
 });
 
 test("only an empty terminal first page that states no other total proves an empty history", async () => {

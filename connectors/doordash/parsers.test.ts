@@ -190,6 +190,18 @@ test("orderRecord: item_count is null when orderItems is entirely absent", () =>
 	assert.equal(record?.item_count, null);
 });
 
+test("orderRecord: an unreadable orderItems field does not assert zero items", () => {
+	const [node] = parseOrdersResponse({
+		data: {
+			orders: [
+				{ orderUuid: "fixture-order", orderItems: { unavailable: true } },
+			],
+		},
+	});
+	assert.ok(node);
+	assert.equal(orderRecord(node)?.item_count, null);
+});
+
 test("orderRecord: missing money fields become null, never zero-guessed", () => {
 	const record = orderRecord({
 		orderUuid: "order-bare",
@@ -230,6 +242,26 @@ test("orderItemRecords: missing quantity defaults to 1, never 0", () => {
 		{ name: "Item", price: { unitAmount: 100 } },
 	]);
 	assert.equal(items[0]?.quantity, 1);
+});
+
+test("orderItemRecords keeps source positions when a blank item is omitted", () => {
+	const records = orderItemRecords("fixture-order", [
+		{ name: "First" },
+		{ name: "" },
+		{ name: "Third" },
+	]);
+	assert.deepEqual(
+		records.map((r) => r.id),
+		["fixture-order-item-0", "fixture-order-item-2"],
+	);
+});
+
+test("orderItemRecords preserves explicit zero quantity and zero price", () => {
+	const [record] = orderItemRecords("fixture-order", [
+		{ name: "Fixture", quantity: 0, price: { unitAmount: 0 } },
+	]);
+	assert.equal(record?.quantity, 0);
+	assert.equal(record?.unit_price_cents, 0);
 });
 
 test("orderItemRecords: no items array -> empty result", () => {

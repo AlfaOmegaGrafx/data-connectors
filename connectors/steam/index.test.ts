@@ -19,6 +19,7 @@ import {
 	isSteamId64,
 	resolveRawSteamIdFromCredentials,
 	STEAM_RETRYABLE_PATTERN,
+	SteamHttpError,
 	steamCollect,
 } from "./index.ts";
 import { validateRecord } from "./schemas.ts";
@@ -467,6 +468,29 @@ test("classifySteamHttpResponse - other non-2xx status is bounded and sanitized"
 test("classifySteamHttpResponse - 2xx status is ok (not an error)", () => {
 	const result = classifySteamHttpResponse(200, '{"response":{}}');
 	assert.deepEqual(result, { kind: "ok" });
+});
+
+test("Steam HTTP classification accepts only the 2xx status interval", () => {
+	assert.deepEqual(classifySteamHttpResponse(199, ""), {
+		kind: "error",
+		message: "steam_http_199",
+		status: 199,
+	});
+	assert.deepEqual(classifySteamHttpResponse(204, ""), { kind: "ok" });
+	assert.deepEqual(classifySteamHttpResponse(299, ""), { kind: "ok" });
+	assert.deepEqual(classifySteamHttpResponse(300, ""), {
+		kind: "error",
+		message: "steam_http_300",
+		status: 300,
+	});
+});
+
+test("Steam HTTP errors retain request stage and status without rewriting their message", () => {
+	const error = new SteamHttpError("/example", 503, "steam_http_503");
+	assert.equal(error.name, "SteamHttpError");
+	assert.equal(error.path, "/example");
+	assert.equal(error.status, 503);
+	assert.equal(error.message, "steam_http_503");
 });
 
 // ─── STEAM_RETRYABLE_PATTERN: production runtime retry authority ──────────

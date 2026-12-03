@@ -471,6 +471,50 @@ test("fetch is observed too, and still resolves for the app", async () => {
 	assert.equal(entries[0].body, `body of ${graphql("UserByScreenName")}`);
 });
 
+test("an observed fetch rejection remains a rejection for the app", async () => {
+	const page = fakePage();
+	const failure = new Error("synthetic fetch failed");
+	page.window["fetch"] = async () => {
+		throw failure;
+	};
+	page.run(INSTALL);
+	const fetchInPage = page.window["fetch"] as (
+		input: string,
+	) => Promise<Response>;
+	await assert.rejects(
+		fetchInPage(graphql("UserByScreenName")),
+		(error) => error === failure,
+	);
+	const { entries } = page.run(POLL_SCRIPT);
+	assert.equal(entries.length, 1);
+	assert.equal(entries[0].status, 0);
+	assert.equal(entries[0].body, "");
+});
+
+test("unreadable observer copy does not consume the app's response", async () => {
+	const page = fakePage();
+	const original = new Response("synthetic body", { status: 200 });
+	original.clone = () => {
+		const copy = new Response();
+		copy.text = async () => {
+			throw new Error("synthetic clone read failed");
+		};
+		return copy;
+	};
+	page.window["fetch"] = async () => original;
+	page.run(INSTALL);
+	const fetchInPage = page.window["fetch"] as (
+		input: string,
+	) => Promise<Response>;
+	const returned = await fetchInPage(graphql("UserByScreenName"));
+	assert.equal(returned, original);
+	assert.equal(await returned.text(), "synthetic body");
+	const { entries } = page.run(POLL_SCRIPT);
+	assert.equal(entries.length, 1);
+	assert.equal(entries[0].status, 200);
+	assert.equal(entries[0].body, "");
+});
+
 test("the poll reads the session from the twid and ct0 cookies", () => {
 	const read = (cookie: string, path = "/home") =>
 		fakePage({ cookie, path }).run(POLL_SCRIPT);

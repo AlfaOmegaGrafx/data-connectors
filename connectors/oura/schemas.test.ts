@@ -174,6 +174,28 @@ test("activity schema rejects a non-numeric contributor value (API map drift)", 
 	);
 });
 
+test("sleep schema preserves a document's offset timestamps and API identifier", () => {
+	const id = "ABCD0000-0000-4000-8000-000000000001";
+	const bedtime_start = "2025-01-02T23:30:00-07:00";
+	const bedtime_end = "2025-01-03T07:10:00-07:00";
+	const parsed = sleepSchema.parse({
+		...SLEEP_RECORD,
+		id,
+		bedtime_start,
+		bedtime_end,
+	});
+	assert.deepEqual(
+		[parsed.id, parsed.bedtime_start, parsed.bedtime_end],
+		[id, bedtime_start, bedtime_end],
+	);
+});
+
+test("readiness schema preserves new provider contributor keys", () => {
+	const contributors = { future_firmware_metric: 81.25, renamed_index: 73 };
+	const parsed = readinessSchema.parse({ ...READINESS_RECORD, contributors });
+	assert.deepEqual(parsed.contributors, contributors);
+});
+
 test("sleep schema rejects a non-UUID id (wrong document captured)", () => {
 	assert.equal(
 		sleepSchema.safeParse({ ...SLEEP_RECORD, id: "sleep-1" }).success,
@@ -199,6 +221,34 @@ test("readiness schema rejects a non-numeric contributor value (API map drift)",
 		}).success,
 		false,
 	);
+});
+
+test("readiness rejects a string summary score at the score field", () => {
+	const result = readinessSchema.safeParse({
+		...READINESS_RECORD,
+		score: "85",
+	});
+	assert.equal(result.success, false);
+	if (!result.success) {
+		assert.deepEqual(
+			result.error.issues.map((issue) => issue.path),
+			[["score"]],
+		);
+	}
+});
+
+test("activity rejects a null contributors container, not an unknown contributor value", () => {
+	const result = activitySchema.safeParse({
+		...ACTIVITY_RECORD,
+		contributors: null,
+	});
+	assert.equal(result.success, false);
+	if (!result.success) {
+		assert.deepEqual(
+			result.error.issues.map((issue) => issue.path),
+			[["contributors"]],
+		);
+	}
 });
 
 test("validateRecord routes by stream and passes unknown streams through", () => {

@@ -63,6 +63,23 @@ test("cursorKeyForEntry: falls back to the full path for a filename with no extr
 	assert.equal(cursorKeyForEntry({ file: "rollout-legacy.jsonl", path }), path);
 });
 
+test("cursorKeyForEntry normalizes differently cased filenames to the same key", () => {
+	const id = "11111111-abcd-4321-abcd-111111111111";
+	const upper = rolloutFileName(id.toUpperCase());
+	const lower = rolloutFileName(id);
+	assert.equal(cursorKeyForEntry({ file: upper, path: `before/${upper}` }), id);
+	assert.equal(cursorKeyForEntry({ file: lower, path: `after/${lower}` }), id);
+});
+
+test("cursorKeyForEntry retains separate legacy keys when a parent name resembles a rollout", () => {
+	const file = "rollout-legacy.jsonl";
+	const parent = rolloutFileName("11111111-abcd-4321-abcd-111111111111");
+	const first = `first/${parent}/${file}`;
+	const second = `second/${parent}/${file}`;
+	assert.equal(cursorKeyForEntry({ file, path: first }), first);
+	assert.equal(cursorKeyForEntry({ file, path: second }), second);
+});
+
 const QUIET_OFF = { PDPP_CODEX_ACTIVE_ROLLOUT_QUIET_MS: "0" } as const;
 const SESSION_ID = "019d922d-c38b-7e11-ae99-9187af386148";
 const OTHER_SESSION_ID = "029d922d-c38b-7e11-ae99-9187af386149";

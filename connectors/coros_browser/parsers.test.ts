@@ -43,6 +43,22 @@ test("readEnvelope: 0000 is data, any other code is that code, no envelope is un
 	assert.deepEqual(readEnvelope(undefined), { kind: "unreadable" });
 });
 
+test("readEnvelope preserves null data on an explicit successful envelope", () => {
+	assert.deepEqual(
+		readEnvelope({ result: "0000", message: null, data: null }),
+		{
+			kind: "ok",
+			data: null,
+		},
+	);
+});
+
+test("readEnvelope does not coerce a numeric result into a success code", () => {
+	assert.deepEqual(readEnvelope({ result: 0, data: [] }), {
+		kind: "unreadable",
+	});
+});
+
 test("corosDay reads YYYYMMDD numbers and strings and refuses impossible days", () => {
 	assert.equal(corosDay(20261108), "2026-11-08");
 	assert.equal(corosDay("20260229"), null);

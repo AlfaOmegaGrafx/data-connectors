@@ -187,6 +187,42 @@ test("listContactGroups pages through contactGroups", async () => {
 	assert.ok(transport.calls[1]?.url.includes("pageToken=page2"));
 });
 
+test("listContactGroups rejects when the next page fails instead of returning partial groups", async () => {
+	const transport = makeFetch([
+		jsonResponse({
+			contactGroups: [
+				{ resourceName: "contactGroups/synthetic", name: "Synthetic" },
+			],
+			nextPageToken: "fake-next-page",
+		}),
+		jsonResponse(
+			{ error: { message: "Synthetic unavailable" } },
+			{ status: 503 },
+		),
+	]);
+	const client = new GooglePeopleClient({
+		accessToken: "synthetic",
+		baseUrl: "https://example.invalid",
+		fetch: transport.fetch,
+	});
+	await assert.rejects(
+		client.listContactGroups(),
+		(error: unknown) => error instanceof PeopleApiError && error.status === 503,
+	);
+	assert.equal(transport.calls.length, 2);
+});
+
+test("listConnectionsPage does not turn an invalid JSON response into a verified empty page", async () => {
+	const transport = makeFetch([new Response("{", { status: 200 })]);
+	const client = new GooglePeopleClient({
+		accessToken: "synthetic",
+		baseUrl: "https://example.invalid",
+		fetch: transport.fetch,
+	});
+	await assert.rejects(client.listConnectionsPage(), SyntaxError);
+	assert.equal(transport.calls.length, 1);
+});
+
 test("constructor rejects an empty access token", () => {
 	assert.throws(
 		() => new GooglePeopleClient({ accessToken: "" }),

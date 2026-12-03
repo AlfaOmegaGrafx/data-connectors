@@ -26,6 +26,7 @@ import {
 } from "../../packages/polyfill-connectors/src/connector-paths.ts";
 import type { EmittedMessage } from "../../packages/polyfill-connectors/src/connector-runtime.ts";
 import { runConnectorProtocolSubprocess } from "../../packages/polyfill-connectors/src/test-harness.ts";
+import { deriveChatIdentityKey, messageContentFingerprint } from "./parsers.ts";
 
 const WHATSAPP_ENTRYPOINT = connectorEntrypoint("whatsapp");
 
@@ -93,6 +94,30 @@ async function runImport(
 	});
 	return { messages: result.messages };
 }
+
+test("participant ordering does not change the identity key or mutate the source order", () => {
+	const participants = Object.freeze(["Fixture B", "Fixture A"]);
+	assert.equal(
+		deriveChatIdentityKey(participants),
+		deriveChatIdentityKey(["Fixture A", "Fixture B"]),
+	);
+	assert.notEqual(
+		deriveChatIdentityKey(participants),
+		deriveChatIdentityKey(["Fixture A", "Fixture C"]),
+	);
+	assert.deepEqual(participants, ["Fixture B", "Fixture A"]);
+});
+
+test("equal messages preserve a stable fingerprint while repeated occurrences remain distinct", () => {
+	const message = {
+		author: "Fixture A",
+		content: "invented message",
+		sent_at: "2026-01-01T12:00:00.000Z",
+	};
+	const first = messageContentFingerprint(message, 0);
+	assert.equal(first, messageContentFingerprint({ ...message }, 0));
+	assert.notEqual(first, messageContentFingerprint(message, 1));
+});
 
 test("two DISTINCT chats sharing the same participant list stay distinct, not silently merged", async () => {
 	const importRoot = await mkdtemp(

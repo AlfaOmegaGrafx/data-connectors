@@ -21,3 +21,19 @@ test("a transaction amount comes from the rightmost money token, not the descrip
 		-500,
 	);
 });
+
+test("a balance column after the amount is not read as the amount", () => {
+	assert.equal(
+		row("May 14, 2026,CHECKING MERCHANT,-$39.08,$1,234.56")[0]?.amount_cents,
+		-3908,
+	);
+	assert.equal(
+		row("01/31/2026, Purchase with $5.00 reward, -$27.84, $512.10")[0]
+			?.amount_cents,
+		-2784,
+	);
+	assert.equal(
+		row("Pending (3), Deposit fixture, +$9.10, $2,000.00")[0]?.amount_cents,
+		910,
+	);
+});

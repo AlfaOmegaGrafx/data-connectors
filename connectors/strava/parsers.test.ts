@@ -253,6 +253,18 @@ test("CSV reader reports a truncated quoted field rather than silently closing i
 	assert.match(String(error), /inside a quoted field/);
 });
 
+test("CSV reader preserves blank columns at either end of a row", () => {
+	const result = parseCsvRows("a,b,c\n,middle,\n");
+	assert.equal(result.error, undefined);
+	assert.deepEqual(result.rows, [["a", "b", "c"], ["", "middle", ""]]);
+});
+
+test("CSV reader flushes a final quoted field without a terminating newline", () => {
+	const result = parseCsvRows('a,b\nleft,"right"');
+	assert.equal(result.error, undefined);
+	assert.deepEqual(result.rows, [["a", "b"], ["left", "right"]]);
+});
+
 test("a UTF-8 BOM does not corrupt the first header name", () => {
 	const { rows } = parseCsvRows("﻿Activity ID,Activity Date\n1,2\n");
 	assert.equal(rows[0]?.[0], "Activity ID");

@@ -1521,9 +1521,9 @@ test("options come from SLACK_* variables with unlimited catch-up by default", (
 	}
 });
 
-test("collect skips every stream when the client has no signed-in workspace", async () => {
+test("collect asks for sign-in when Slack shows its explicit sign-in page", async () => {
 	const skips: Array<{ reason: string; stream: string }> = [];
-	const page = clientPage([], []);
+	const page = clientPage([], [SIGNIN_URL]);
 	const ctx = {
 		emit: async (message: { reason?: string; stream?: string }) => {
 			skips.push({

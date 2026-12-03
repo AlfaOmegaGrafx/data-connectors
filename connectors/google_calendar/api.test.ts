@@ -118,6 +118,61 @@ test("listEventsPage sends syncToken when provided and parses recurrence/attende
 	assert.ok(transport.calls[0]?.url.includes("syncToken=sync-prior"));
 });
 
+test("listEventsPage keeps all-day dates distinct from timed values", async () => {
+	const transport = makeFetch([
+		jsonResponse({
+			items: [
+				{
+					id: "synthetic-all-day",
+					start: { date: "2030-05-01" },
+					end: { date: "2030-05-02" },
+				},
+			],
+		}),
+	]);
+	const client = new GoogleCalendarClient({
+		accessToken: "synthetic",
+		fetch: transport.fetch,
+	});
+	const { events } = await client.listEventsPage("synthetic-calendar", {});
+	assert.deepEqual(events[0]?.start, {
+		date: "2030-05-01",
+		dateTime: null,
+		timeZone: null,
+	});
+	assert.deepEqual(events[0]?.end, {
+		date: "2030-05-02",
+		dateTime: null,
+		timeZone: null,
+	});
+});
+
+test("listEventsPage keeps a timed event's source offset and time zone", async () => {
+	const transport = makeFetch([
+		jsonResponse({
+			items: [
+				{
+					id: "synthetic-timed",
+					start: {
+						dateTime: "2030-05-01T09:00:00+05:30",
+						timeZone: "Asia/Kolkata",
+					},
+				},
+			],
+		}),
+	]);
+	const client = new GoogleCalendarClient({
+		accessToken: "synthetic",
+		fetch: transport.fetch,
+	});
+	const { events } = await client.listEventsPage("synthetic-calendar", {});
+	assert.deepEqual(events[0]?.start, {
+		date: null,
+		dateTime: "2030-05-01T09:00:00+05:30",
+		timeZone: "Asia/Kolkata",
+	});
+});
+
 test("listEventsPage surfaces cancelled events for deletion tombstones", async () => {
 	const transport = makeFetch([
 		jsonResponse({

@@ -30,7 +30,11 @@ import {
 	resolveMaxAttachmentBytes,
 	validateSourceTotal,
 } from "./index.ts";
-import { buildMessageRecord } from "./parsers.ts";
+import {
+	buildConversationRecord,
+	buildMessageRecord,
+	extractReactionsFromMessageJson,
+} from "./parsers.ts";
 
 // ─── validateSourceTotal: fail closed ────────────────────────────────────
 
@@ -40,6 +44,33 @@ test("validateSourceTotal accepts a normal non-negative integer", () => {
 
 test("validateSourceTotal accepts a proven-empty zero", () => {
 	assert.equal(validateSourceTotal(0, "messages"), 0);
+});
+
+test("conversation projection does not guess an unfamiliar conversation kind or member count", () => {
+	assert.deepEqual(
+		buildConversationRecord({
+			id: "fixture-id",
+			type: "future-kind",
+			name: null,
+			e164: null,
+			groupId: null,
+			serviceId: null,
+		}),
+		{ id: "fixture-id", type: null, title: null, member_count: null },
+	);
+});
+
+test("reaction extraction keeps valid entries alongside rows with missing fields", () => {
+	assert.deepEqual(
+		extractReactionsFromMessageJson("fixture-id", {
+			reactions: [
+				{ emoji: "", fromId: "fixture-a" },
+				{ emoji: "👍", fromId: "fixture-b" },
+				{ emoji: "👍", fromId: "" },
+			],
+		}),
+		[{ messageId: "fixture-id", emoji: "👍", fromId: "fixture-b" }],
+	);
 });
 
 test("validateSourceTotal throws on undefined rather than defaulting to zero", () => {
@@ -132,6 +163,26 @@ test("mergeEmittedIds carries prior ids forward alongside this run's", () => {
 
 test("mergeEmittedIds keeps an empty prior set intact on a cold start", () => {
 	assert.deepEqual(mergeEmittedIds(new Set(), ["a", "b"]), ["a", "b"]);
+});
+
+test("mergeEmittedIds preserves the oldest id when the merged length is exactly the cap", () => {
+	const prior = new Set(
+		Array.from({ length: 199_999 }, (_, i) => `fixture-${i}`),
+	);
+	const merged = mergeEmittedIds(prior, ["newest"]);
+	assert.equal(merged.length, 200_000);
+	assert.equal(merged[0], "fixture-0");
+	assert.equal(merged.at(-1), "newest");
+});
+
+test("a merged cursor is independent from prior and current inputs", () => {
+	const prior = new Set(["prior"]);
+	const current = ["current"];
+	const merged = mergeEmittedIds(prior, current);
+	merged[0] = "changed";
+	assert.deepEqual([...prior], ["prior"]);
+	assert.deepEqual(current, ["current"]);
+	assert.deepEqual(mergeEmittedIds(prior, current), ["prior", "current"]);
 });
 
 test("mergeEmittedIds truncates to the newest ids when the cursor cap binds", () => {

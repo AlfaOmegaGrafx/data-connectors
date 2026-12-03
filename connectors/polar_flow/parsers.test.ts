@@ -40,6 +40,15 @@ function valid(stream: Stream, built: Built): Record<string, unknown> {
 	return built.record;
 }
 
+test("durationSeconds: preserves a positive subsecond interval", () => {
+	assert.equal(durationSeconds("PT0.125S"), 0.125);
+});
+
+test("durationSeconds: rejects explicit zero and date-based durations", () => {
+	assert.equal(durationSeconds("PT0S"), null);
+	assert.equal(durationSeconds("P1D"), null);
+});
+
 test("localTime normalises Polar's zoneless times and refuses anything else", () => {
 	assert.equal(localTime("2026-11-03 07:12:09.000"), "2026-11-03T07:12:09");
 	assert.equal(localTime("2026-11-03T07:12:09"), "2026-11-03T07:12:09");
@@ -183,6 +192,34 @@ test("training session: list fields plus the analysis summary's", () => {
 	});
 });
 
+const syntheticHeartRateRow = {
+	id: 123,
+	duration: 60,
+	hrAvg: 0,
+	sportId: 1,
+	startDate: "2030-01-01T12:00:00",
+};
+
+test("recorded heart rate can come from the summary maximum alone", async () => {
+	const { recordedHeartRate } = await import("./parsers.ts");
+	assert.equal(
+		recordedHeartRate(syntheticHeartRateRow, { id: 123, hrMax: 140 }),
+		true,
+	);
+});
+
+test("zero readings in list and summary do not trigger heart-rate detail hydration", async () => {
+	const { recordedHeartRate } = await import("./parsers.ts");
+	assert.equal(
+		recordedHeartRate(syntheticHeartRateRow, {
+			id: 123,
+			hrAverage: 0,
+			hrMax: 0,
+		}),
+		false,
+	);
+});
+
 test("heart rate samples: every second Polar recorded, gaps kept, trailing gaps dropped", () => {
 	const data = fixtureData();
 	const row = parseTrainingRow(data.training[0]);
@@ -306,6 +343,32 @@ test("heart rate samples: exercises in start order; a long session is thinned ev
 		trainingSessionRecord(row, null, long),
 	);
 	assert.ok(JSON.stringify(record).length < 200_000);
+});
+
+test("heart rate detail rejects a noncanonical exercise identifier", () => {
+	const result = heartRateSamples(
+		{
+			id: 123,
+			samples: {
+				"01": { HEART_RATE: { samples: { interval: "PT1S", values: [100] } } },
+			},
+		},
+		123,
+	);
+	assert.equal(result, "unreadable");
+});
+
+test("heart rate detail reports an interval beyond the supported hour as unreadable", () => {
+	const result = heartRateSamples(
+		{
+			id: 123,
+			samples: {
+				"1": { HEART_RATE: { samples: { interval: "PT1H1S", values: [100] } } },
+			},
+		},
+		123,
+	);
+	assert.equal(result, "unreadable");
 });
 
 test("training session: a manual entry's zero heart rate and empty device read as null", () => {

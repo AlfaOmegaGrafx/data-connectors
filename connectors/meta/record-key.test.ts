@@ -18,6 +18,35 @@ const manifest = JSON.parse(
 	readFileSync(new URL("./manifest.json", import.meta.url), "utf8"),
 ) as { streams: { name: string; primary_key: string[] }[] };
 
+test("profile enrichment does not certify missing counts as zero", async () => {
+	const { profileEnrichmentIsComplete } = await import("./parsers.ts");
+	const profile = {
+		id: "123",
+		username: "synthetic",
+		follower_count: 0,
+		following_count: 0,
+		media_count: 0,
+		is_verified: false,
+	};
+	assert.equal(profileEnrichmentIsComplete(profile), true);
+	assert.equal(
+		profileEnrichmentIsComplete({ ...profile, media_count: null }),
+		false,
+	);
+});
+
+test("profile counts retain valid siblings when one count is unreadable", async () => {
+	const { profileCountsFromGraphQL } = await import("./parsers.ts");
+	assert.deepEqual(
+		profileCountsFromGraphQL({
+			data: {
+				user: { follower_count: 0, following_count: -1, media_count: 2 },
+			},
+		}),
+		{ follower_count: 0, following_count: null, post_count: 2 },
+	);
+});
+
 test("the runtime key fields are the manifest primary keys that are not id alone", () => {
 	const expected = Object.fromEntries(
 		manifest.streams

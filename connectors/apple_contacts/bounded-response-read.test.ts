@@ -119,6 +119,45 @@ test("readBoundedText: one byte over the cap is rejected", async () => {
 	assert.notEqual(outcome.kind, "ok");
 });
 
+test("readBoundedText: a UTF-8 character split between chunks is decoded once", async () => {
+	const bytes = new TextEncoder().encode("xéy");
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(bytes.subarray(0, 2));
+			controller.enqueue(bytes.subarray(2));
+			controller.close();
+		},
+	});
+	assert.deepEqual(
+		await readBoundedText({ headers: new Headers(), body }, bytes.length),
+		{
+			kind: "ok",
+			text: "xéy",
+		},
+	);
+	assert.equal(body.locked, false);
+});
+
+test("readBoundedText: a broken source does not return partial text or retain the reader lock", async () => {
+	const failure = new Error("synthetic stream interruption");
+	let started = false;
+	const body = new ReadableStream<Uint8Array>({
+		pull(controller) {
+			if (started) {
+				controller.error(failure);
+				return;
+			}
+			started = true;
+			controller.enqueue(new TextEncoder().encode("prefix"));
+		},
+	});
+	await assert.rejects(
+		readBoundedText({ headers: new Headers(), body }, 20),
+		(error) => error === failure,
+	);
+	assert.equal(body.locked, false);
+});
+
 test("readBoundedText: null body reads as empty text", async () => {
 	const res: BoundedReadableResponse = {
 		headers: { get: () => null },
@@ -132,6 +171,27 @@ test("readBoundedText: rejects across multiple chunks, not just a single oversiz
 	const res = responseWith({}, ["a".repeat(6), "b".repeat(6)]);
 	const outcome = await readBoundedText(res, 10);
 	assert.notEqual(outcome.kind, "ok");
+});
+
+test("bounded-read error copy identifies a stream limit without a declared length", () => {
+	assert.equal(
+		describeBoundedReadRejection({
+			kind: "content_length_missing_stream_exceeded",
+			maxBytes: 20,
+		}),
+		"response body exceeded cap 20 with no Content-Length header",
+	);
+});
+
+test("bounded-read error copy distinguishes declared length from the actual stream limit", () => {
+	assert.equal(
+		describeBoundedReadRejection({
+			kind: "content_length_understated_stream_exceeded",
+			declaredBytes: 12,
+			maxBytes: 20,
+		}),
+		"response body exceeded cap 20 (declared Content-Length 12 understated the real size)",
+	);
 });
 
 test("describeBoundedReadRejection: produces a size-only message with no body content", () => {

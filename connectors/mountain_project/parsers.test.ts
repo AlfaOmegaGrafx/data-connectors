@@ -77,6 +77,31 @@ test("parseExportTable keys rows by header and fails when a required column is m
 	assert.equal(truncated.ok, false);
 });
 
+test("export table matches required columns after trimming header space", () => {
+	assert.deepEqual(
+		parseExportTable(" Notes , Route \nkeep this,Example Wall", [
+			"Route",
+			"Notes",
+		]),
+		{ ok: true, rows: [{ Notes: "keep this", Route: "Example Wall" }] },
+	);
+});
+
+test("export table keeps a missing optional cell empty without shifting the next row", () => {
+	assert.deepEqual(
+		parseExportTable("Route,Notes\nExample Wall\nSecond Wall,second note", [
+			"Route",
+		]),
+		{
+			ok: true,
+			rows: [
+				{ Route: "Example Wall", Notes: "" },
+				{ Route: "Second Wall", Notes: "second note" },
+			],
+		},
+	);
+});
+
 test("an empty export or a header-only export is an empty list", () => {
 	for (const body of ["", "\n", `${TICK_COLUMNS.join(",")}\n`]) {
 		const table = parseExportTable(body, TICK_COLUMNS);

@@ -264,6 +264,22 @@ function rolloutStateCursor(
 	return state.cursor as StateCursor;
 }
 
+test("artifact ledger counts spooled bodies without counting a deferred capture", () => {
+	const ledger = new CodexArtifactLedger({ enabled: true });
+	const digest = "a".repeat(64);
+	ledger.record("invented-a", "captured", digest);
+	ledger.record("invented-b", "captured", null);
+	assert.equal(ledger.pendingUpload, 1);
+});
+
+test("artifact backfill remembers distinct session update keys once", () => {
+	const ledger = new CodexArtifactLedger({ enabled: true });
+	ledger.noteBackfilled("invented-a");
+	ledger.noteBackfilled("invented-a");
+	ledger.noteBackfilled("invented-b");
+	assert.deepEqual([...ledger.backfilled], ["invented-a", "invented-b"]);
+});
+
 test("first run full-parses a rollout file and writes a rich per-file cursor", async () => {
 	const codexHome = await mkdtemp(join(tmpdir(), "pdpp-codex-append-first-"));
 	await writeRollout(
@@ -600,6 +616,31 @@ test("replaced-prefix rollout file (same size, changed head) full-reparses via t
 	assert.equal(contents.length, 3, "all three current messages re-parsed");
 });
 
+test("session fingerprint recovery skips malformed siblings and keeps recorded zero", async () => {
+	const { readPriorThreadFingerprints } = await import("./index.ts");
+	const result = readPriorThreadFingerprints({ state: { sessions: {
+		thread_fingerprints: {
+			malformed: [],
+			healthy: { updated_at: 8, message_count: 0, function_call_count: 2 },
+		},
+	} } });
+	assert.deepEqual([...result], [
+		["healthy", { updated_at: 8, message_count: 0, function_call_count: 2 }],
+	]);
+});
+
+test("wrong-type session fingerprint fields stay unknown without losing good fields", async () => {
+	const { readPriorThreadFingerprints } = await import("./index.ts");
+	const result = readPriorThreadFingerprints({ state: { sessions: {
+		thread_fingerprints: {
+			partial: { updated_at: "8", message_count: 3, function_call_count: false, retained_sha256: "" },
+		},
+	} } });
+	assert.deepEqual(result.get("partial"), {
+		updated_at: null, message_count: 3, function_call_count: null,
+	});
+});
+
 test("legacy file_mtimes-only cursor reparses once, then writes a rich cursor that enables tailing", async () => {
 	const codexHome = await mkdtemp(join(tmpdir(), "pdpp-codex-append-legacy-"));
 	const fileName = `rollout-2026-04-15T12-26-06-${SESSION_ID}.jsonl`;
@@ -716,6 +757,20 @@ test("a deferred (active-write) new file is NOT skipped next run — it parses o
 		2,
 		"deferred file parses fully on the next quiet run — no silent skip",
 	);
+});
+
+test("a rollout is eligible at the exact quiet-window cutoff", async () => {
+	const { shouldDeferActiveRolloutFile } = await import("./index.ts");
+	assert.equal(shouldDeferActiveRolloutFile({ nowMs: 1000, quietMs: 100, mtimeMs: 901 }), true);
+	assert.equal(shouldDeferActiveRolloutFile({ nowMs: 1000, quietMs: 100, mtimeMs: 900 }), false);
+});
+
+test("a changed body reference re-emits a session with an unchanged timestamp", async () => {
+	const { shouldReemitThreadSession } = await import("./index.ts");
+	const thread = { id: "synthetic-thread", updated_at: 8 } as Parameters<typeof shouldReemitThreadSession>[0];
+	const prior = { updated_at: 8, message_count: 0, function_call_count: 0 };
+	assert.equal(shouldReemitThreadSession(thread, undefined, prior), false);
+	assert.equal(shouldReemitThreadSession(thread, undefined, prior, true), true);
 });
 
 test("cursor records size_bytes == committed offset, NOT the larger raw stat size (active-append safety)", async () => {

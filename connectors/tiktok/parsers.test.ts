@@ -67,6 +67,24 @@ function assertValid(stream: string, record: RecordData): void {
 	assert.equal(parsed.ok, true, JSON.stringify(parsed));
 }
 
+test("collectionItemCount distinguishes zero items from an unknown count", () => {
+	const collection = { collectionId: "1", name: "Synthetic collection" };
+	assert.equal(collectionItemCount({ ...collection, total: "0" }), 0);
+	assert.equal(collectionItemCount(collection), null);
+});
+
+test("collectionItemCount does not round an oversized decimal count", () => {
+	const collection = { collectionId: "1", name: "Synthetic collection" };
+	assert.equal(
+		collectionItemCount({ ...collection, total: "9007199254740991" }),
+		Number.MAX_SAFE_INTEGER,
+	);
+	assert.equal(
+		collectionItemCount({ ...collection, total: "9007199254740993" }),
+		null,
+	);
+});
+
 // ─── parsers ─────────────────────────────────────────────────────────────
 
 test("the account endpoint gives the owner's id and secUid; a signed-out answer gives none", () => {

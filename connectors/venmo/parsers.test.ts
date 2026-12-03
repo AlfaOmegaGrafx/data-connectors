@@ -280,6 +280,28 @@ test("partial payment snapshots cannot validate as complete", () => {
 	}
 });
 
+test("a present nonnumeric amount does not become a valid unknown amount", () => {
+	const parsed = parseTransactionStory({
+		...RAW_PAY_STORY,
+		payment: { ...RAW_PAY_STORY.payment, amount: "unknown" as unknown as number },
+	}, RAW_USER.id);
+	assert.equal(parsed.kind, "record");
+	if (parsed.kind !== "record") return;
+	assert.ok(Number.isNaN(parsed.record.amount_cents));
+	assert.equal(validateRecord("transactions", parsed.record).ok, false);
+});
+
+test("a present date-only value does not validate as a transaction instant", () => {
+	const parsed = parseTransactionStory({
+		...RAW_PAY_STORY,
+		date_created: "2026-01-01",
+	}, RAW_USER.id);
+	assert.equal(parsed.kind, "record");
+	if (parsed.kind !== "record") return;
+	assert.equal(parsed.record.date_created, "2026-01-01");
+	assert.equal(validateRecord("transactions", parsed.record).ok, false);
+});
+
 test("explicit source nulls remain null, including unknown actor ownership", () => {
 	const user = { ...RAW_USER, phone: null, about: null };
 	for (const parse of [profileRecord, userRecord]) {
@@ -328,6 +350,26 @@ test("parseTransactionStory treats a payment without an action as unfinished, no
 		kind: "ambiguous",
 		reason: "missing_action",
 	});
+});
+
+test("transaction actor and target project only the documented counterparty fields", () => {
+	const actor = { ...RAW_USER, phone: "+15555550199", about: "Synthetic note" };
+	const record = validTransactionRecord({
+		...RAW_PAY_STORY,
+		payment: { ...RAW_PAY_STORY.payment, actor, target: { user: actor } },
+	}, RAW_USER.id);
+	const expected = { id: actor.id, username: actor.username, display_name: actor.display_name };
+	assert.deepEqual(record.actor, expected);
+	assert.deepEqual(record.target, expected);
+});
+
+test("transaction device preserves explicit null but omits an unreported app", () => {
+	const missingApp = { ...RAW_PAY_STORY };
+	delete missingApp.app;
+	assert.equal("device_used" in validTransactionRecord(missingApp, RAW_USER.id), false);
+	const unavailable = validTransactionRecord({ ...RAW_PAY_STORY, app: null }, RAW_USER.id);
+	assert.equal("device_used" in unavailable, true);
+	assert.equal(unavailable.device_used, null);
 });
 
 test("optional payment note remains absent rather than a source null", () => {

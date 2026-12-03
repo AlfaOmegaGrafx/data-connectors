@@ -55,6 +55,16 @@ const TORONTO = [
 	"Canada",
 ];
 
+test("localized money preserves fractional cents and grouping separators", () => {
+	assert.equal(parseCurrencyCents("1\u202f234,5 €"), 123450);
+	assert.equal(parseCurrencyCents("￥1,234"), 123400);
+});
+
+test("a displayed zero is distinct from an absent money amount", () => {
+	assert.equal(parseCurrencyCents("0,00 €"), 0);
+	assert.equal(parseCurrencyCents("Not available"), null);
+});
+
 test("payment: a script inside the payment widget is never read as the payment method", () => {
 	const html = detailHtml(
 		`<div class="a-row"><span>Payment method</span></div>

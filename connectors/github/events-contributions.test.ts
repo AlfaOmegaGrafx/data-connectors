@@ -494,6 +494,32 @@ test("collectOrganizations: paginates via the Link header", async (t: TestContex
 	);
 });
 
+for (const position of ["first", "second"] as const) {
+	test(`collectOrganizations: a malformed ${position} page never certifies completion`, async (t: TestContext) => {
+		mockFetch(t, async (input) => {
+			if (position === "second" && !String(input).includes("cursor=next")) {
+				return jsonResponse([orgItem(1, "invented-org")], {
+					headers: {
+						link: '<https://api.github.com/user/orgs?per_page=100&cursor=next>; rel="next"',
+					},
+				});
+			}
+			return jsonResponse(null);
+		});
+		const { ctx, records, coverages, states } = makeCtx(["organizations"]);
+		await assert.rejects(
+			collectOrganizations(ctx),
+			/GitHub organizations list returned a malformed 200 response; collection is incomplete/,
+		);
+		assert.deepEqual(
+			records.map((record) => record.data.login),
+			position === "first" ? [] : ["invented-org"],
+		);
+		assert.deepEqual(coverages, []);
+		assert.deepEqual(states, []);
+	});
+}
+
 test("collectOrganizations: empty membership emits no records", async (t: TestContext) => {
 	mockFetch(t, () => Promise.resolve(jsonResponse([])));
 	const { ctx, records, coverages } = makeCtx(["organizations"]);

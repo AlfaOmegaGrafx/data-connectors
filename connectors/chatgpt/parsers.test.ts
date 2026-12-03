@@ -32,6 +32,7 @@ import {
 	isEscapedUnit,
 	maxUpdateTimeIso,
 	messageRecordId,
+	minUpdateTimeIso,
 	reconcileEmittedBranchMessages,
 	resolveGizmoIsPublic,
 	toMessageRecord,
@@ -1682,6 +1683,21 @@ test("maxUpdateTimeIso: picks largest ISO across the list", () => {
 test("maxUpdateTimeIso: empty list → null", () => {
 	assert.equal(maxUpdateTimeIso([]), null);
 });
+
+test("minUpdateTimeIso compares normalized instants, not the raw date spelling", () => {
+	assert.equal(minUpdateTimeIso([
+		{ id: "first", update_time: "2025-01-01T10:00:00Z" },
+		{ id: "second", update_time: "2025-01-01T11:00:00+02:00" },
+	]), "2025-01-01T09:00:00.000Z");
+});
+
+test("minUpdateTimeIso returns no boundary when every timestamp is absent or invalid", () => {
+	assert.equal(minUpdateTimeIso([
+		{ id: "missing" }, { id: "sentinel", update_time: 0 },
+		{ id: "invalid", update_time: "not-a-date" },
+	]), null);
+});
+
 
 // ─── pdpp-safe-escape-v1: the contract a reader mirrors ────────────────────
 

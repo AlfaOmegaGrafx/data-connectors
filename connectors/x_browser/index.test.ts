@@ -39,7 +39,11 @@ import {
 	LAYOUT_CONTROL_CAP,
 	SWITCHER_AVATAR_SELECTOR,
 } from "./page-scripts.ts";
-import { parseRequestVariables, parseXDate } from "./parsers.ts";
+import {
+	parseProfileBody,
+	parseRequestVariables,
+	parseXDate,
+} from "./parsers.ts";
 import { validateRecord } from "./schemas.ts";
 
 test("legacy post date normalizes a positive fractional offset across the year boundary", () => {
@@ -2262,6 +2266,28 @@ test("only the profile: the profile page is opened and nothing is scrolled", asy
 	assert.deepEqual(app.clicks, [`/${HANDLE}`]);
 	assert.equal(app.scrolls, 0);
 	assert.deepEqual(h.states(), {});
+});
+
+test("profile with a missing identity reports unreadable instead of returning a profile", () => {
+	const result = parseProfileBody(
+		JSON.stringify({
+			data: { user: { result: { rest_id: "77", core: {} } } },
+		}),
+	);
+	assert.deepEqual(result, {
+		ok: false,
+		failure: "unreadable",
+		message:
+			"X's UserByScreenName response had no user id or handle where this connector reads them.",
+	});
+});
+
+test("profile with unreadable JSON returns a bounded diagnostic without including body text", () => {
+	assert.deepEqual(parseProfileBody("invented response, not JSON"), {
+		ok: false,
+		failure: "unreadable",
+		message: "X's UserByScreenName response was not JSON.",
+	});
 });
 
 test("a profile response for a different account is not saved", async () => {

@@ -55,6 +55,39 @@ test("videos schema accepts a minimal record (only id, rest null)", () => {
 	assert.ok(result.success, JSON.stringify(result.error?.issues));
 });
 
+test("video title length matches the declared 1,000 character cap", () => {
+	assert.equal(
+		videosSchema.safeParse({ ...VIDEO_RECORD, title: "a".repeat(1000) })
+			.success,
+		true,
+	);
+	const rejected = videosSchema.safeParse({
+		...VIDEO_RECORD,
+		title: "a".repeat(1001),
+	});
+	assert.equal(rejected.success, false);
+	if (!rejected.success)
+		assert.deepEqual(
+			rejected.error.issues.map((issue) => issue.path),
+			[["title"]],
+		);
+});
+
+test("unknown video duration is nullable, but the field cannot be omitted", () => {
+	assert.equal(
+		videosSchema.safeParse({ ...VIDEO_RECORD, duration_seconds: null }).success,
+		true,
+	);
+	const { duration_seconds: _duration, ...missingDuration } = VIDEO_RECORD;
+	const rejected = videosSchema.safeParse(missingDuration);
+	assert.equal(rejected.success, false);
+	if (!rejected.success)
+		assert.deepEqual(
+			rejected.error.issues.map((issue) => issue.path),
+			[["duration_seconds"]],
+		);
+});
+
 test("transcripts schema accepts a contract-shaped record", () => {
 	const result = transcriptsSchema.safeParse(TRANSCRIPT_RECORD);
 	assert.ok(result.success, JSON.stringify(result.error?.issues));
@@ -91,8 +124,63 @@ test("videos schema rejects a non-URL share_url", () => {
 	);
 });
 
+test("video duration rejects fractional seconds at the duration field", () => {
+	const result = videosSchema.safeParse({
+		...VIDEO_RECORD,
+		duration_seconds: 1.5,
+	});
+	assert.equal(result.success, false);
+	assert.deepEqual(
+		result.error?.issues.map((issue) => issue.path),
+		[["duration_seconds"]],
+	);
+	assert.equal(
+		videosSchema.safeParse({ ...VIDEO_RECORD, duration_seconds: 0 }).success,
+		true,
+	);
+});
+
+test("a transcript must identify the video it belongs to", () => {
+	const { video_id: _, ...unlinked } = TRANSCRIPT_RECORD;
+	const result = transcriptsSchema.safeParse(unlinked);
+	assert.equal(result.success, false);
+	assert.deepEqual(
+		result.error?.issues.map((issue) => issue.path),
+		[["video_id"]],
+	);
+	assert.equal(transcriptsSchema.safeParse(TRANSCRIPT_RECORD).success, true);
+});
+
 test("validateRecord routes both streams and passes unknown streams through", () => {
 	assert.equal(validateRecord("videos", VIDEO_RECORD).ok, true);
 	assert.equal(validateRecord("transcripts", TRANSCRIPT_RECORD).ok, true);
 	assert.equal(validateRecord("unknown_stream", { x: 1 }).ok, true);
+});
+
+test("videos schema distinguishes an unknown count from zero and rejects fractional counts", () => {
+	for (const view_count of [null, 0]) {
+		assert.equal(
+			videosSchema.safeParse({ ...VIDEO_RECORD, view_count }).success,
+			true,
+		);
+	}
+	assert.equal(
+		videosSchema.safeParse({ ...VIDEO_RECORD, view_count: 0.5 }).success,
+		false,
+	);
+});
+
+test("transcripts schema requires a nonempty bounded video reference even with no text", () => {
+	const record = {
+		id: "fixture-transcript",
+		video_id: "v".repeat(128),
+		text: null,
+	};
+	assert.equal(transcriptsSchema.safeParse(record).success, true);
+	for (const video_id of ["", "v".repeat(129)]) {
+		assert.equal(
+			transcriptsSchema.safeParse({ ...record, video_id }).success,
+			false,
+		);
+	}
 });

@@ -123,7 +123,7 @@ export function parseDistanceMeters(
 	distance: string | null | undefined,
 	unitLabel: string | null | undefined,
 ): number | null {
-	if (!distance) {
+	if (!distance?.trim()) {
 		return null;
 	}
 	const value = Number(distance);

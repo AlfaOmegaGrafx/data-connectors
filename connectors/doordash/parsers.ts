@@ -109,7 +109,9 @@ export function orderRecord(node: DoorDashOrderNode): OrderRecord | null {
 	if (!id) {
 		return null;
 	}
-	const items = Array.isArray(node.orderItems) ? node.orderItems : [];
+	const itemCount = Array.isArray(node.orderItems)
+		? node.orderItems.length
+		: null;
 	return {
 		id,
 		order_date: normalizeOrderDate(node.createdAt),
@@ -129,7 +131,7 @@ export function orderRecord(node: DoorDashOrderNode): OrderRecord | null {
 		// observed (it only ever captured a display total). Never fabricate
 		// one; null is the honest "not present on this response" signal.
 		payment_method_summary: null,
-		item_count: items.length > 0 ? items.length : node.orderItems ? 0 : null,
+		item_count: itemCount,
 	};
 }
 

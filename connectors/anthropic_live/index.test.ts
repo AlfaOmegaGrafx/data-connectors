@@ -373,6 +373,22 @@ describe("payment_country is null when subscription_details is unreadable", {
 	});
 });
 
+test("usage parser preserves a reported zero in a legacy window", () => {
+	const records = buildUsageLimitRecords({
+		five_hour: { utilization: 0, resets_at: "2026-01-01T12:00:00Z" },
+		seven_day: null,
+	});
+	assert.deepEqual(records?.map(({ id, percent_used, resets_at }) =>
+		[id, percent_used, resets_at]), [["session", 0, "2026-01-01T12:00:00Z"]]);
+});
+
+test("usage parser does not replace an explicit empty current list with legacy windows", () => {
+	assert.deepEqual(buildUsageLimitRecords({
+		limits: [],
+		five_hour: { utilization: 8, resets_at: "2026-01-01T12:00:00Z" },
+	}), []);
+});
+
 test("usage_limits emits one record per reported limit", async () => {
 	const h = harness([], { streams: ["usage_limits"] });
 	await collectAnthropicLive(h.ctx);
@@ -412,6 +428,32 @@ test("usage_limits emits one record per reported limit", async () => {
 	assert.deepEqual(drifted.of("usage_limits"), []);
 	assert.equal(drifted.skips()[0]?.reason, "parse_error");
 });
+
+for (const [status, reason, action, retryable] of [
+	[404, "not_available", "not_retriable", false],
+	[503, "http_error", "retry_by_runtime", true],
+] as const) {
+	test(`usage HTTP ${status} does not replace the last usable snapshot`, async () => {
+		const h = harness([], {
+			streams: ["usage_limits"],
+			route: (url) =>
+				url.pathname.endsWith("/usage") ? { status, body: null } : undefined,
+		});
+		await collectAnthropicLive(h.ctx);
+		assert.deepEqual(h.of("usage_limits"), []);
+		assert.deepEqual(h.states("usage_limits"), []);
+		assert.ok(h.emitted.every((event) => event.type !== "DETAIL_COVERAGE"));
+		assert.deepEqual(h.skips(), [
+			{
+				type: "SKIP_RESULT",
+				stream: "usage_limits",
+				reason,
+				message: `usage http ${status}`,
+				recovery_hint: { action, retryable },
+			},
+		]);
+	});
+}
 
 test("parsers: plan family, usage fallback and message edge cases", () => {
 	assert.equal(planTypeOf({ capabilities: ["chat", "claude_pro"] }), "pro");

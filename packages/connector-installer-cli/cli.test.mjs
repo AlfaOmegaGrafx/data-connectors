@@ -234,3 +234,25 @@ test("an explicit OCI pull refuses an escaping connector ID before installing", 
     assert.equal(existsSync(join(dir, "outside")), false);
   });
 });
+
+test("invoking without a command reports usage on stderr without a JSON result", async () => {
+  const result = await runCli([]);
+  assert.equal(result.code, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /^Usage:/);
+  assert.match(result.stderr, /connector-installer verify --lock/);
+});
+
+test("verify with an unreadable lock file fails before verification and emits no JSON", async () => {
+  await withTempDir(async (dir) => {
+    const installRoot = join(dir, "install");
+    const result = await runCli([
+      "verify", "--lock", join(dir, "missing-lock.json"),
+      "--install-root", installRoot, "--layout", "snapshot",
+    ]);
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /ENOENT/);
+    assert.equal(existsSync(installRoot), false);
+  });
+});

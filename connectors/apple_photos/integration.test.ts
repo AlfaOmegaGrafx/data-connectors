@@ -110,6 +110,57 @@ function runApplePhotos(
 	});
 }
 
+const syntheticPhotoRecord = {
+	id: "a".repeat(24),
+	filename: "invented.jpg",
+	content_type: "image/jpeg",
+	size_bytes: 7,
+	content_sha256: "b".repeat(64),
+	hydration_status: "hydrated",
+	hydration_error: null,
+	blob_ref: {
+		blob_id: "synthetic-blob",
+		mime_type: "image/jpeg",
+		sha256: "b".repeat(64),
+		size_bytes: 7,
+	},
+	taken_at: null,
+	file_modified_at: "2025-01-08T00:00:00Z",
+	latitude: null,
+	longitude: null,
+	camera_make: null,
+	camera_model: null,
+};
+
+test("apple_photos refuses a malformed nested blob digest even when the record digest is valid", () => {
+	assert.equal(photosSchema.safeParse(syntheticPhotoRecord).success, true);
+	const checked = photosSchema.safeParse({
+		...syntheticPhotoRecord,
+		blob_ref: { ...syntheticPhotoRecord.blob_ref, sha256: "short" },
+	});
+	assert.equal(checked.success, false);
+	if (!checked.success) {
+		assert.deepEqual(
+			checked.error.issues.map((issue) => issue.path),
+			[["blob_ref", "sha256"]],
+		);
+	}
+});
+
+test("apple_photos refuses a fractional blob byte count", () => {
+	const checked = photosSchema.safeParse({
+		...syntheticPhotoRecord,
+		blob_ref: { ...syntheticPhotoRecord.blob_ref, size_bytes: 7.5 },
+	});
+	assert.equal(checked.success, false);
+	if (!checked.success) {
+		assert.deepEqual(
+			checked.error.issues.map((issue) => issue.path),
+			[["blob_ref", "size_bytes"]],
+		);
+	}
+});
+
 test("apple_photos SKIP_RESULTs export_not_found when the export dir does not exist", async () => {
 	const nonexistentDir = join(
 		process.cwd(),
@@ -369,6 +420,66 @@ test("apple_photos groups ordinary extensionless and unusual files without expos
 	} finally {
 		await rm(dir, { force: true, recursive: true });
 	}
+});
+
+test("photo record uses an uploaded blob's digest and size as the authoritative bytes", async () => {
+	const { buildPhotoRecord, hashId } = await import("./parsers.ts");
+	const blob = {
+		blob_id: "synthetic",
+		mime_type: "image/jpeg",
+		sha256: "b".repeat(64),
+		size_bytes: 12,
+	};
+	const record = buildPhotoRecord(
+		{
+			path: "/synthetic/photo.jpg",
+			sizeBytes: 42,
+			mtimeIso: "2030-01-01T00:00:00.000Z",
+		},
+		"photo.jpg",
+		{
+			blobRef: blob,
+			contentSha256: "a".repeat(64),
+			hydrationError: null,
+			hydrationStatus: "hydrated",
+			sizeBytes: 42,
+		},
+	);
+	assert.equal(record.content_sha256, blob.sha256);
+	assert.equal(record.size_bytes, blob.size_bytes);
+	assert.equal(record.id, hashId(`photo|${blob.sha256}`));
+});
+
+test("photo identity is unchanged when deferred bytes later get a blob reference", async () => {
+	const { buildPhotoRecord } = await import("./parsers.ts");
+	const file = {
+		path: "/synthetic/photo.jpg",
+		sizeBytes: 12,
+		mtimeIso: "2030-01-01T00:00:00.000Z",
+	};
+	const digest = "a".repeat(64);
+	const before = buildPhotoRecord(file, "photo.jpg", {
+		blobRef: null,
+		contentSha256: digest,
+		hydrationError: null,
+		hydrationStatus: "unavailable",
+		sizeBytes: 12,
+	});
+	const after = buildPhotoRecord(file, "photo.jpg", {
+		blobRef: {
+			blob_id: "synthetic",
+			mime_type: "image/jpeg",
+			sha256: digest,
+			size_bytes: 12,
+		},
+		contentSha256: digest,
+		hydrationError: null,
+		hydrationStatus: "hydrated",
+		sizeBytes: 12,
+	});
+	assert.equal(before.blob_ref, null);
+	assert.ok(after.blob_ref);
+	assert.equal(before.id, after.id);
 });
 
 test("apple_photos cursor carries forward: a second run with prior STATE only emits newer files", async () => {

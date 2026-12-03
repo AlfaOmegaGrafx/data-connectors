@@ -348,6 +348,64 @@ test("a page cap with a continuation token discloses truncation instead of claim
 	);
 });
 
+test("a calendar event-read 503 preserves its prior state and still covers a later calendar", async () => {
+	const { CalendarApiError } = await import("./api.ts");
+	const calendars = ["fixture-a", "fixture-b"].map((id) => ({
+		id,
+		summary: null,
+		primary: false,
+		accessRole: "owner",
+		timeZone: null,
+	}));
+	const fakeClient = new FakeCalendarClient({
+		calendars,
+		onListEvents(calendarId) {
+			if (calendarId === "fixture-a") throw new CalendarApiError(503, "");
+			return {
+				events: [makeEvent({ id: "fixture-event" })],
+				nextPageToken: null,
+				nextSyncToken: null,
+			};
+		},
+	});
+	const old = { sync_token: "fixture-watermark", fingerprints: {} };
+	const { ctx, messages, records } = makeContext({
+		streams: [{ name: "events" }],
+		state: { events: { "fixture-a": old } },
+	});
+	await collectGoogleCalendar(ctx, {
+		clientFactory: () => fakeClient,
+		env: ENV,
+		...FAKE_TOKEN,
+	});
+
+	assert.deepEqual(
+		fakeClient.calls
+			.filter((call) => call.method === "listEventsPage")
+			.map((call) => (call.args as { calendarId: string }).calendarId),
+		["fixture-a", "fixture-b"],
+	);
+	assert.ok(
+		records.some(
+			(record) =>
+				record.stream === "events" && record.data.id === "fixture-event",
+		),
+	);
+	const finalState = lastStateCursor(messages, "events") as Record<
+		string,
+		unknown
+	>;
+	assert.deepEqual(finalState["fixture-a"], old);
+	assert.ok(finalState["fixture-b"]);
+	const coverage = messages.find(
+		(message) =>
+			message.type === "DETAIL_COVERAGE" && message.stream === "events",
+	);
+	assert.ok(coverage && coverage.type === "DETAIL_COVERAGE");
+	assert.equal(coverage.considered, 2);
+	assert.equal(coverage.covered, 1);
+});
+
 test("carries forward the prior syncToken cursor on an incremental run", async () => {
 	const fakeClient = new FakeCalendarClient({
 		calendars: [
