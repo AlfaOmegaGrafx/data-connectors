@@ -190,6 +190,39 @@ test("accountRecord: entity record no longer carries balance fields", () => {
 
 // ─── entity split: balance-only change does not churn the entity ────────────
 
+test("account coverage distinguishes a measured zero from an unmeasured stream", async () => {
+	const { aggregateAccountsCoverage } = await import("./index.ts");
+	assert.deepEqual(
+		aggregateAccountsCoverage([
+			{ budgetId: "zero", considered: 2, accountsCovered: 0 },
+		]),
+		{
+			accounts: { considered: 2, covered: 0 },
+			accountStats: null,
+		},
+	);
+});
+
+test("account and stats denominators use only budgets measured for that stream", async () => {
+	const { aggregateAccountsCoverage } = await import("./index.ts");
+	assert.deepEqual(
+		aggregateAccountsCoverage([
+			{ budgetId: "entities", considered: 3, accountsCovered: 2 },
+			{ budgetId: "stats", considered: 4, accountStatsCovered: 1 },
+			{
+				budgetId: "both",
+				considered: 2,
+				accountsCovered: 2,
+				accountStatsCovered: 2,
+			},
+		]),
+		{
+			accounts: { considered: 5, covered: 4 },
+			accountStats: { considered: 6, covered: 3 },
+		},
+	);
+});
+
 test("balance-only move: entity does NOT re-emit but account_stats records the new balance", () => {
 	const run1 = runPass(
 		{},
