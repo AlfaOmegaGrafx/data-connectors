@@ -10,14 +10,22 @@
  * ~/.pdpp/imports/google_takeout/).
  *
  * Streams:
- *   - location_history (Location History/Records.json)
+ *   - location_history (Location History/Records.json). A current export
+ *     whose Timeline is kept on the phone has only Timeline/Settings.json,
+ *     which holds no location records; that is reported, not parsed.
  *   - youtube_watch_history (YouTube and YouTube Music/history/watch-history.json)
- *   - search_history (My Activity/Search/MyActivity.json)
- *   - photos (Photos/ directory tree)
+ *   - search_history (My Activity/Search/MyActivity.json; searches only)
+ *   - photos (Google Photos/ directory tree; Photos/ in older exports)
  *
- * Incremental: track latest timestamp per stream in state. Photos is full-snapshot,
- * not truly incremental (Takeout is not incremental); cursor tracks latest-seen
- * for range-filter efficiency only.
+ * A Takeout archive is a full snapshot, and a later archive can hold entries
+ * that are no newer than the newest entry of an earlier one: a device that
+ * was offline uploads its history late, an old photo is uploaded or scanned
+ * later, a shared album is joined later, and two entries can share a
+ * timestamp. So every stream emits every entry of the archive on every run
+ * and never filters on the saved cursor. Record ids are derived from the
+ * entry's own content (a photo's from its file's content hash), so an entry
+ * imported before upserts itself. STATE still carries the latest timestamp
+ * seen, for continuity with saved state; nothing reads it to skip entries.
  */
 
 import { existsSync } from "node:fs";
@@ -42,6 +50,7 @@ import {
 	matchSidecarFilename,
 	photoEventTimeMs,
 	readJsonIf,
+	searchQuery,
 } from "./parsers.ts";
 import { validateRecord } from "./schemas.ts";
 import type {
@@ -166,6 +175,26 @@ async function collectLocationHistory(
 	const stream = "location_history";
 	const file = resolveLocationFile(importDir);
 	const json = (file ? await readJsonIf(file) : null) as LocationFile | null;
+	if (!file && existsSync(join(importDir, "Timeline"))) {
+		// Google moved Timeline to the owner's phone: Maps keeps the data on
+		// the device, with only an optional encrypted backup on Google's
+		// servers. Takeout's Timeline folder then holds Timeline settings
+		// (Settings.json) and no location records. Say so instead of
+		// reporting that the records went missing.
+		await emitCoverageProgress(emit, {
+			reason: "records_not_found",
+			status: "missing",
+			stream,
+		});
+		await emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason: "timeline_kept_on_device",
+			message:
+				"This Google Takeout export has a Timeline folder with Timeline settings but no location records: Google Maps keeps Timeline on your phone, and Takeout does not include it",
+		});
+		return;
+	}
 	if (json?.locations === undefined) {
 		await emitCoverageProgress(emit, {
 			reason: "records_not_found",
@@ -197,8 +226,7 @@ async function collectLocationHistory(
 		status: "collected",
 		stream,
 	});
-	const since = streamState?.last_timestamp;
-	let latest: string | undefined = since;
+	let latest: string | undefined = streamState?.last_timestamp;
 	diagnoseEmitStart(stream, json.locations.length);
 	let itemOrdinal = 0;
 	for (const loc of json.locations) {
@@ -208,9 +236,6 @@ async function collectLocationHistory(
 			continue;
 		}
 		const ts = new Date(tsUnixMs).toISOString();
-		if (since && ts <= since) {
-			continue;
-		}
 		await emitRecord(stream, { ...buildLocationRecord(loc, ts) });
 		if (itemOrdinal % 10_000 === 0) {
 			await emitImportStep(emit, stream, itemOrdinal, json.locations.length);
@@ -257,17 +282,13 @@ async function collectYoutubeWatchHistory(
 		status: "collected",
 		stream,
 	});
-	const since = streamState?.last_timestamp;
-	let latest: string | undefined = since;
+	let latest: string | undefined = streamState?.last_timestamp;
 	diagnoseEmitStart(stream, json.length);
 	let itemOrdinal = 0;
 	for (const e of json) {
 		itemOrdinal += 1;
 		const record = buildWatchHistoryRecord(e);
 		if (!record) {
-			continue;
-		}
-		if (since && record.watched_at <= since) {
 			continue;
 		}
 		await emitRecord(stream, { ...record });
@@ -305,28 +326,39 @@ async function collectSearchHistory(
 		});
 		return;
 	}
+	// The Search activity file also holds visited pages, notification
+	// digests and notices; only searches belong in this stream.
+	const searches = json.filter((e) => searchQuery(e) !== null);
+	const notSearches = json.length - searches.length;
+	connectorDiagnostic("google_takeout", "search_activity", {
+		not_searches: notSearches,
+		searches: searches.length,
+	});
 	await emitCoverageProgress(emit, {
-		items: json.length,
+		items: searches.length,
 		reason: "collected",
 		status: "collected",
 		stream,
 	});
-	const since = streamState?.last_timestamp;
-	let latest: string | undefined = since;
-	diagnoseEmitStart(stream, json.length);
+	if (notSearches > 0) {
+		await emit({
+			type: "PROGRESS",
+			stream,
+			message: `Left out ${notSearches} other Search activity ${notSearches === 1 ? "entry" : "entries"}, such as visited pages and notifications`,
+		});
+	}
+	let latest: string | undefined = streamState?.last_timestamp;
+	diagnoseEmitStart(stream, searches.length);
 	let itemOrdinal = 0;
-	for (const e of json) {
+	for (const e of searches) {
 		itemOrdinal += 1;
 		const record = buildSearchRecord(e);
 		if (!record) {
 			continue;
 		}
-		if (since && record.timestamp <= since) {
-			continue;
-		}
 		await emitRecord(stream, { ...record });
 		if (itemOrdinal % 10_000 === 0) {
-			await emitImportStep(emit, stream, itemOrdinal, json.length);
+			await emitImportStep(emit, stream, itemOrdinal, searches.length);
 		}
 		if (!latest || record.timestamp > latest) {
 			latest = record.timestamp;
@@ -425,15 +457,14 @@ async function emitPhotos(
 	ctx: CollectContext,
 	mediaEntries: DiscoveredPhotoFile[],
 	jsonFilenamesByDir: Map<string, string[]>,
-	since: string | undefined,
+	savedLatest: string | undefined,
 	maxBytes: number,
 ): Promise<{ latest: string | undefined; processedItems: number }> {
 	const { emit, emitRecord } = ctx;
 	const stream = "photos";
-	let latest: string | undefined = since;
+	let latest: string | undefined = savedLatest;
 	let processedItems = 0;
 	let missingTimeCount = 0;
-	let previouslyCoveredCount = 0;
 	const reportBlobUploadGap = makeBlobUploadGapReporter({
 		connector: "google_takeout",
 		emit,
@@ -450,11 +481,6 @@ async function emitPhotos(
 		);
 		if (!record) {
 			missingTimeCount += 1;
-			continue;
-		}
-
-		if (since && record.event_time <= since) {
-			previouslyCoveredCount += 1;
 			continue;
 		}
 
@@ -478,7 +504,6 @@ async function emitPhotos(
 				"Google Takeout skipped photos or videos with no usable date or time.",
 			diagnostics: {
 				missing_time_count: missingTimeCount,
-				previously_covered_count: previouslyCoveredCount,
 			},
 		});
 	}
@@ -532,6 +557,21 @@ async function discoverPhotoFiles(photosDir: string): Promise<{
 	return { jsonFilenamesByDir, mediaEntries, unsupportedCount };
 }
 
+/**
+ * A current English Takeout export puts Google Photos under
+ * "Google Photos/"; older exports used "Photos/". Localized folder names
+ * are not handled: this change has no evidence for them.
+ */
+function resolvePhotosDir(importDir: string): string | null {
+	for (const name of ["Google Photos", "Photos"]) {
+		const dir = join(importDir, name);
+		if (existsSync(dir)) {
+			return dir;
+		}
+	}
+	return null;
+}
+
 async function collectPhotos(
 	ctx: CollectContext,
 	importDir: string,
@@ -539,9 +579,9 @@ async function collectPhotos(
 ): Promise<void> {
 	const { emit } = ctx;
 	const stream = "photos";
-	const photosDir = join(importDir, "Photos");
+	const photosDir = resolvePhotosDir(importDir);
 
-	if (!existsSync(photosDir)) {
+	if (!photosDir) {
 		await emitCoverageProgress(emit, {
 			reason: "records_not_found",
 			status: "missing",
@@ -552,12 +592,12 @@ async function collectPhotos(
 			stream,
 			reason: "photos_not_found",
 			message:
-				"Google Takeout Photos directory was not found in the configured import directory",
+				"No Google Photos (or Photos) folder was found in the configured Google Takeout import directory",
 		});
 		return;
 	}
 
-	const since = streamState?.last_timestamp;
+	const savedLatest = streamState?.last_timestamp;
 	const maxBytes = maxPhotoBytes();
 
 	try {
@@ -577,7 +617,7 @@ async function collectPhotos(
 			ctx,
 			mediaEntries,
 			jsonFilenamesByDir,
-			since,
+			savedLatest,
 			maxBytes,
 		);
 		await emit({ type: "STATE", stream, cursor: { last_timestamp: latest } });
