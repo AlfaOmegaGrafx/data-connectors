@@ -482,6 +482,37 @@ test("parseProjectDocument: reads uuid, and candidate filename/content keys", ()
 	});
 });
 
+test("parseProjectDocument prefers canonical fields when aliases are also supplied", () => {
+	const doc = parseProjectDocument(
+		{
+			uuid: "fixture-primary",
+			id: "fixture-legacy",
+			filename: "primary.txt",
+			file_name: "legacy.txt",
+			content: "primary body",
+			text: "legacy body",
+		},
+		"fixture-project",
+	);
+	assert.equal(doc?.id, "fixture-primary");
+	assert.equal(doc?.filename, "primary.txt");
+	assert.equal(doc?.content, "primary body");
+});
+
+test("parseProjectDocument preserves legacy aliases when canonical fields are absent", () => {
+	const doc = parseProjectDocument(
+		{
+			id: "fixture-legacy",
+			file_name: "legacy.txt",
+			body: "legacy body",
+		},
+		"fixture-project",
+	);
+	assert.equal(doc?.id, "fixture-legacy");
+	assert.equal(doc?.filename, "legacy.txt");
+	assert.equal(doc?.content, "legacy body");
+});
+
 test("parseProjectDocument: a doc with no uuid is dropped, never fabricates an id", () => {
 	assert.equal(parseProjectDocument({ filename: "x.md" }, "p1"), null);
 });
