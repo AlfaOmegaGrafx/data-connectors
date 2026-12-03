@@ -387,7 +387,10 @@ export async function readChatMessages(
 			if (status !== 200) {
 				return done({ status, memory, messages: out, complete: false, anchored: true, stop: "status" });
 			}
-			const rows = r && Array.isArray(r.messages) ? r.messages : [];
+			if (!Array.isArray(r.messages)) {
+				return done({ status: 200, memory, messages: out, complete: false, anchored: true, stop: "missing_messages" });
+			}
+			const rows = r.messages;
 			for (const m of rows) out.push(mapRow(m));
 			if (rows.length < PAGE_SIZE) {
 				return done({ status: 200, memory, messages: out, complete: true, anchored: true, stop: "short_page" });

@@ -675,6 +675,43 @@ test("fix 5: the in-page walk reports a non-200 page mid-walk as incomplete", as
 	);
 });
 
+test("a successful local page without a message list is incomplete, not the store's end", async () => {
+	const chatId = "peer-one@lid";
+	const stub = stubChat({ chatId, total: MESSAGE_PAGE_SIZE + 1, inMemory: 1 });
+	const originalFind = stub.modules.WAWebDBMessageFindLocal.msgFindBefore;
+	const page = vmRunner({
+		...stub.modules,
+		WAWebDBMessageFindLocal: {
+			async msgFindBefore(args: Parameters<typeof originalFind>[0]) {
+				if (stub.calls() === 1) return { status: 200 };
+				return originalFind(args);
+			},
+		},
+	});
+	const walk = (await readChatMessages(page, chatId)) as {
+		complete: boolean;
+		stop: string;
+		messages: unknown[];
+	};
+	assert.equal(walk.complete, false);
+	assert.equal(walk.stop, "missing_messages");
+	assert.equal(
+		walk.messages.length,
+		MESSAGE_PAGE_SIZE,
+		"the earlier page is kept",
+	);
+	const ended = (await readChatMessages(vmRunner(stub.modules), chatId)) as {
+		complete: boolean;
+		stop: string;
+	};
+	assert.equal(
+		ended.complete,
+		true,
+		"an actual empty list still ends the walk",
+	);
+	assert.equal(ended.stop, "short_page");
+});
+
 test("fix 5: the in-page walk ends a chunk on its page budget and says more remains", async () => {
 	const stub = stubChat({
 		chatId: "peer-one@lid",
