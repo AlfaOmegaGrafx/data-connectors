@@ -743,6 +743,20 @@ test("a deferred (active-write) new file is NOT skipped next run — it parses o
 	);
 });
 
+test("a rollout is eligible at the exact quiet-window cutoff", async () => {
+	const { shouldDeferActiveRolloutFile } = await import("./index.ts");
+	assert.equal(shouldDeferActiveRolloutFile({ nowMs: 1000, quietMs: 100, mtimeMs: 901 }), true);
+	assert.equal(shouldDeferActiveRolloutFile({ nowMs: 1000, quietMs: 100, mtimeMs: 900 }), false);
+});
+
+test("a changed body reference re-emits a session with an unchanged timestamp", async () => {
+	const { shouldReemitThreadSession } = await import("./index.ts");
+	const thread = { id: "synthetic-thread", updated_at: 8 } as Parameters<typeof shouldReemitThreadSession>[0];
+	const prior = { updated_at: 8, message_count: 0, function_call_count: 0 };
+	assert.equal(shouldReemitThreadSession(thread, undefined, prior), false);
+	assert.equal(shouldReemitThreadSession(thread, undefined, prior, true), true);
+});
+
 test("cursor records size_bytes == committed offset, NOT the larger raw stat size (active-append safety)", async () => {
 	// The hazard: the file is larger on disk than the bytes the parse committed
 	// (a partial trailing line, or growth during the parse). The cursor MUST
