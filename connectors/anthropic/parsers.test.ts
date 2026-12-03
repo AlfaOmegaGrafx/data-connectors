@@ -315,6 +315,29 @@ test("flattenMessageText: non-record input returns empty string, does not throw"
 	assert.equal(flattenMessageText(undefined), "");
 });
 
+test("flattenMessageText: uses a bare legacy content object when text is empty", () => {
+	assert.equal(
+		flattenMessageText({ text: "", content: { text: "legacy note" } }),
+		"legacy note",
+	);
+});
+
+test("flattenMessageText: preserves mixed legacy block order without empty separators", () => {
+	assert.equal(
+		flattenMessageText({
+			content: [
+				"first",
+				null,
+				{ content: "second" },
+				{ text: "" },
+				{},
+				{ text: "third" },
+			],
+		}),
+		"first\nsecond\nthird",
+	);
+});
+
 // ─── parseMessage ────────────────────────────────────────────────────────
 
 test("parseMessage: maps sender->role, parent_message_uuid->parent_id per capability map", () => {
