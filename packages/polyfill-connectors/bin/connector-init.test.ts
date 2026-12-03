@@ -617,6 +617,25 @@ test("connector-init: mutation of an existing tracked input is still rejected", 
 	});
 });
 
+test("connector-init diagnoses an invalid stream name before scaffold planning", () => {
+	assert.throws(
+		() => parseArgs(["sample_connector", "--stream", "order-items"]),
+		{
+			message:
+				'invalid stream name "order-items": must be lowercase snake_case (e.g. "items")',
+		},
+	);
+});
+
+test("connector-init names the unknown option in the argument error", () => {
+	assert.throws(
+		() => parseArgs(["sample_connector", "--typo"]),
+		(error: unknown) =>
+			error instanceof InitArgsError &&
+			error.message === "unrecognized argument: --typo",
+	);
+});
+
 test("connector-init: next steps keep synthetic pilots separate from reviewed real captures", () => {
 	withPrivateConnectorTree(() => {
 		const name = `zz_init_instructions_${String(process.pid)}`;
