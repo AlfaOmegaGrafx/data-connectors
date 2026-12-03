@@ -3310,3 +3310,220 @@ test("a playlist read failure reports a long playlist id within the line budget"
 	assert.ok(line.includes(longId), line);
 	assert.ok(line.length <= 150, `${line.length}: ${line}`);
 });
+
+// A history page that renders `loaded` rows and adds `perScroll` on each scroll,
+// up to `growUntil` (default: every row). While rows remain, its page data
+// shows a continuation; once every row is rendered, it shows the end.
+function growingHistoryPage(
+	videos: Record<string, unknown>[],
+	{ loaded, perScroll, growUntil = videos.length }: { loaded: number; perScroll: number; growUntil?: number },
+): FixturePage {
+	const page = historyFixturePage(videos);
+	const base = page.evaluate.bind(page);
+	let rendered = loaded;
+	let scrollY = 0;
+	page.evaluate = async (fn: Function, arg?: unknown) => {
+		if (arg === "yt-lockup-view-model") {
+			const before = rendered;
+			rendered = Math.min(growUntil, rendered + perScroll);
+			if (rendered > before) scrollY += 1000;
+			return { containerFound: false, containerHeight: null, containerClientHeight: null, containerTop: null,
+				documentHeight: null, windowHeight: 800, windowScrollY: scrollY };
+		}
+		if (typeof arg === "object" && arg !== null && "offset" in arg) {
+			const request = arg as { offset: number; limit: number };
+			return { offset: request.offset, totalRows: rendered,
+				rows: videos.slice(0, rendered).slice(request.offset, request.offset + request.limit) };
+		}
+		const value = await base(fn, arg);
+		if (typeof arg === "object" && arg !== null && "kind" in arg) {
+			const more = rendered < videos.length;
+			return { ...(value as object), dataItemCount: rendered, domItemCount: rendered,
+				dataHasContinuation: more, domHasContinuation: more };
+		}
+		return value;
+	};
+	return page;
+}
+
+const historyVideos = (count: number) =>
+	Array.from({ length: count }, (_, i) => ({
+		...VIDEO,
+		video_id: `video${i}`,
+		video_url: `https://www.youtube.com/watch?v=video${i}`,
+	}));
+
+async function runHistory(page: FixturePage, state: Record<string, unknown> = {}) {
+	const records: Record<string, unknown>[] = [];
+	const messages: Record<string, unknown>[] = [];
+	const failures: string[] = [];
+	const progress: string[] = [];
+	await collectYoutubeBrowser({
+		page: page as never,
+		requested: new Map([["watch_history", { name: "watch_history" }]]) as never,
+		state,
+		emitRecord: async (_stream, data) => {
+			records.push(data);
+		},
+		emit: async (message) => {
+			messages.push(message as Record<string, unknown>);
+		},
+		reportStreamFailure: async (_stream, message) => {
+			failures.push(message);
+		},
+		progress: async (line) => {
+			progress.push(line);
+		},
+	});
+	const states = messages.filter((message) => message.type === "STATE").map((message) => message.cursor as Record<string, unknown>);
+	return { records, states, failures, progress };
+}
+
+const completeHistoryCursor = (count: number) => ({
+	version: 2,
+	scope: "watch_history",
+	phase: "head_reconciliation",
+	backfill_anchor_id: VIDEO_HISTORY_KEY(`video${count - 1}`),
+	position: count - 1,
+	head_anchor_ids: ["video0", "video1", "video2"].map(VIDEO_HISTORY_KEY),
+	complete: true,
+	stop_reason: "source-end",
+	evidence: "readable-data",
+});
+
+test("after a complete run, history reads rows below the newest 150 and completes only at the end", async () => {
+	const prior = completeHistoryCursor(3);
+	const { records, states, failures } = await runHistory(historyFixturePage(historyVideos(200)), { watch_history: prior });
+	assert.deepEqual(failures, []);
+	assert.equal(records.length, 200);
+	// The cursor keeps Desktop's shape, including head_anchor_ids.
+	assert.deepEqual(states, [completeHistoryCursor(200)]);
+});
+
+test("after a complete run, history scrolls past three rounds to the end before completing", async () => {
+	const videos = historyVideos(300);
+	const { records, states, failures } = await runHistory(growingHistoryPage(videos, { loaded: 50, perScroll: 50 }),
+		{ watch_history: completeHistoryCursor(3) });
+	assert.deepEqual(failures, []);
+	assert.deepEqual(records.map((record) => record.video_id), videos.map((video) => video.video_id));
+	assert.deepEqual(states, [completeHistoryCursor(300)]);
+});
+
+test("after a complete run, a history scroll that stalls keeps its rows and is not complete", async () => {
+	const { records, states, failures } = await runHistory(
+		growingHistoryPage(historyVideos(400), { loaded: 50, perScroll: 50, growUntil: 250 }),
+		{ watch_history: completeHistoryCursor(3) },
+	);
+	assert.equal(records.length, 250);
+	assert.equal(failures.length, 1);
+	const resume = {
+		version: 2,
+		scope: "watch_history",
+		phase: "backfill",
+		backfill_anchor_id: VIDEO_HISTORY_KEY("video249"),
+		position: 249,
+		head_anchor_ids: ["video0", "video1", "video2"].map(VIDEO_HISTORY_KEY),
+		complete: false,
+		stop_reason: "stalled",
+		evidence: "youtube_history_safe_prefix_before_gap",
+	};
+	assert.deepEqual(states, [resume]);
+	// The next run resumes from that cursor and completes only at the end.
+	const next = await runHistory(growingHistoryPage(historyVideos(400), { loaded: 50, perScroll: 50 }), { watch_history: resume });
+	assert.deepEqual(next.failures, []);
+	assert.equal(next.records.length, 400);
+	assert.deepEqual(next.states, [completeHistoryCursor(400)]);
+});
+
+test("after a complete run, history that runs out of time keeps its rows and is not complete", async () => {
+	const videos = historyVideos(400);
+	const page = growingHistoryPage(videos, { loaded: 50, perScroll: 50 });
+	const realNow = performance.now.bind(performance);
+	let jump = 0;
+	const base = page.evaluate.bind(page);
+	page.evaluate = async (fn: Function, arg?: unknown) => {
+		// The clock passes the history read deadline after the fourth scroll.
+		if (arg === "yt-lockup-view-model" && ++jump === 4) {
+			Object.defineProperty(performance, "now", { configurable: true, value: () => realNow() + 10 * 60_000 });
+		}
+		return base(fn, arg);
+	};
+	try {
+		const { records, states, failures } = await runHistory(page, { watch_history: completeHistoryCursor(3) });
+		// Rows read before the deadline: 200 of the 250 rendered.
+		assert.equal(records.length, 200);
+		assert.equal(failures.length, 1);
+		assert.deepEqual(states, [{
+			version: 2,
+			scope: "watch_history",
+			phase: "backfill",
+			backfill_anchor_id: VIDEO_HISTORY_KEY("video199"),
+			position: 199,
+			head_anchor_ids: ["video0", "video1", "video2"].map(VIDEO_HISTORY_KEY),
+			complete: false,
+			stop_reason: "time-budget",
+			evidence: "youtube_history_budget_yield",
+		}]);
+	} finally {
+		delete (performance as unknown as { now?: unknown }).now;
+	}
+});
+
+test("resuming after a deleted history anchor keeps new rows above and between existing rows", async () => {
+	const original = historyVideos(350);
+	const first = await runHistory(
+		growingHistoryPage(original, { loaded: 50, perScroll: 50, growUntil: 200 }),
+		{ watch_history: completeHistoryCursor(3) },
+	);
+	assert.equal(first.states.length, 1);
+	const [resume] = first.states;
+	assert.equal(resume?.complete, false);
+	assert.equal(resume?.backfill_anchor_id, VIDEO_HISTORY_KEY("video199"));
+
+	const added = (id: string) => ({
+		...VIDEO,
+		video_id: id,
+		video_url: `https://www.youtube.com/watch?v=${id}`,
+	});
+	const updated = [
+		added("new-above"),
+		...original.slice(0, 90),
+		added("new-between"),
+		...original.slice(90, 199),
+		...original.slice(200),
+	];
+	const stalled = await runHistory(
+		growingHistoryPage(updated, { loaded: 50, perScroll: 50, growUntil: 250 }),
+		{ watch_history: resume },
+	);
+	assert.equal(stalled.failures.length, 1);
+	assert.equal(stalled.states.length, 1);
+	assert.equal(stalled.states[0]?.complete, false);
+	assert.equal(stalled.states[0]?.stop_reason, "stalled");
+	assert.deepEqual(stalled.records.map((record) => record.video_id), updated.slice(0, 250).map((video) => video.video_id));
+
+	const finished = await runHistory(
+		growingHistoryPage(updated, { loaded: 50, perScroll: 50 }),
+		{ watch_history: resume },
+	);
+	assert.deepEqual(finished.failures, []);
+	// Exact ordered equality catches each skipped row and any duplicate after restarting at the head.
+	assert.deepEqual(finished.records.map((record) => record.video_id), updated.map((video) => video.video_id));
+	assert.deepEqual(finished.states, [{
+		...completeHistoryCursor(updated.length),
+		backfill_anchor_id: VIDEO_HISTORY_KEY("video349"),
+		head_anchor_ids: ["new-above", "video0", "video1"].map(VIDEO_HISTORY_KEY),
+	}]);
+});
+
+test("zero readable history rows do not write STATE or report end after an earlier complete run", async () => {
+	const result = await runHistory(
+		growingHistoryPage(historyVideos(350), { loaded: 0, perScroll: 0 }),
+		{ watch_history: completeHistoryCursor(3) },
+	);
+	assert.deepEqual(result.records, []);
+	assert.deepEqual(result.states, []);
+	assert.equal(result.failures.length, 1);
+	assert.ok(result.progress.some((line) =>
+		line.includes("watch history incomplete (empty-unproven; 0 rows parsed, 0 repeated rows)")));
+});
