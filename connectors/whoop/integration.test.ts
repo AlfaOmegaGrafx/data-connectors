@@ -163,6 +163,55 @@ for (const [label, result, pattern] of [
 	});
 }
 
+test("WHOOP cycle projection preserves measured zero and missing range bounds", async () => {
+	const { cycleRecord } = await import("./parsers.ts");
+	assert.deepEqual(
+		cycleRecord({
+			cycle: { id: 42, days: null, scaled_strain: 0, day_kilojoules: 0 },
+			sleeps: [],
+		}),
+		{
+			id: "42",
+			cycle_id: 42,
+			days: null,
+			start_date: null,
+			end_date: null,
+			scaled_strain: 0,
+			day_kilojoules: 0,
+			day_avg_heart_rate: null,
+			day_max_heart_rate: null,
+		},
+	);
+});
+
+test("WHOOP workout projection keeps both bounds of a half-open source interval", async () => {
+	const { workoutRecords } = await import("./parsers.ts");
+	const start = "2026-01-01T10:00:00Z";
+	const end = "2026-01-01T10:30:00Z";
+	const during = `['${start}','${end}')`;
+	assert.deepEqual(
+		workoutRecords({
+			cycle: { id: 42 },
+			sleeps: [],
+			workouts: [{ activity_id: "synthetic-workout", during }],
+		}),
+		[
+			{
+				id: "synthetic-workout",
+				cycle_id: 42,
+				during,
+				start_at: start,
+				end_at: end,
+				timezone_offset: null,
+				sport_id: null,
+				kilojoules: null,
+				average_heart_rate: null,
+				max_heart_rate: null,
+			},
+		],
+	);
+});
+
 test("collectWhoop rejects bootstrap and aggregate schema drift", async () => {
 	const harness = makeRecordingEmit(validateRecord);
 	await assert.rejects(
