@@ -44,6 +44,7 @@ async function doneFor(
 	assert.ok(done, "the run ends with DONE");
 	return {
 		done: done as unknown as Record<string, unknown>,
+		messages: result.messages as unknown as Record<string, unknown>[],
 		rowKeys: result.messages.flatMap((message) =>
 			message.type === "RECORD" && message.stream === "rows"
 				? [message.key]
@@ -108,4 +109,32 @@ test("desktop handles shape, contradictory counts and duplicate claims through D
 	]);
 	assert.equal(done.status, "succeeded");
 	assert.deepEqual(done.covered, ["shape_proven"]);
+});
+
+// A host may read the report itself, not only DONE.covered.
+test("desktop never sends a whole-stream report for a time-bounded stream", async () => {
+	const { done, messages } = await doneFor("full_refresh", [
+		{ name: "empty_proven", time_range: { since: "2026-01-01T00:00:00Z" } },
+		{ name: "rows" },
+	]);
+	assert.equal(done.status, "succeeded");
+	assert.deepEqual(done.covered, []);
+	const reports = messages.filter(
+		(message) =>
+			message.type === "DETAIL_COVERAGE" && message.stream === "empty_proven",
+	);
+	assert.equal(reports.length, 1);
+	assert.equal(Object.hasOwn(reports[0] ?? {}, "whole_stream"), false);
+});
+
+test("desktop keeps the whole-stream report for an unbounded stream", async () => {
+	const { done, messages } = await doneFor("full_refresh", [
+		{ name: "empty_proven" },
+	]);
+	assert.deepEqual(done.covered, ["empty_proven"]);
+	const report = messages.find(
+		(message) =>
+			message.type === "DETAIL_COVERAGE" && message.stream === "empty_proven",
+	);
+	assert.equal(report?.whole_stream, true);
 });

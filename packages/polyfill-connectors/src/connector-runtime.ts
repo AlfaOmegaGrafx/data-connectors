@@ -1033,7 +1033,8 @@ export function runConnector(config: RunConnectorConfig): void {
 	const rl = createInterface({ input: process.stdin, terminal: false });
 
 	// Wraps stdout write with backpressure. RECORD messages auto-captured.
-	const emit = (msg: EmittedMessage): Promise<void> => {
+	const emit = (sent: EmittedMessage): Promise<void> => {
+		const msg = streamCoverage?.withoutBoundedClaim(sent) ?? sent;
 		streamCoverage?.observe(msg);
 		if (capture && msg.type === "RECORD") {
 			capture.recordRecord(msg);
