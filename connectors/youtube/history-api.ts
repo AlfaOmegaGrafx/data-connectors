@@ -182,6 +182,11 @@ const HISTORY_API_FUNCTION = String.raw`async (request) => {
 		},
 	};
 	const SKIPPED = new Set(["reelShelfRenderer", "shortsLockupViewModel", "reelItemRenderer", "messageRenderer", "continuationItemRenderer"]);
+	const UNSECTIONED_VIDEOS = new Set([
+		"videoRenderer", "gridVideoRenderer", "compactVideoRenderer", "videoWithContextRenderer",
+		"richItemRenderer", "lockupViewModel", "playlistVideoRenderer", "playlistPanelVideoRenderer",
+	]);
+	const UNSECTIONED_SKIPPED = new Set(["shortsLockupViewModel", "reelItemRenderer"]);
 	const readRows = (root) => {
 		const rows = [];
 		let videoItems = 0;
@@ -215,7 +220,20 @@ const HISTORY_API_FUNCTION = String.raw`async (request) => {
 				}
 				return;
 			}
-			for (const child of Object.values(object)) visit(child);
+			// A video entry outside a dated section has no row here. Count it
+			// (a wrapper and its video once) so the walk sees an unread entry
+			// instead of an empty, finished page.
+			for (const [key, child] of Object.entries(object)) {
+				const entry = asObject(child);
+				if (entry && UNSECTIONED_SKIPPED.has(key)) {
+					skippedItems += 1;
+				} else if (entry && UNSECTIONED_VIDEOS.has(key)) {
+					if (key === "lockupViewModel" && parsers.lockupViewModel(entry, null) === "skip") skippedItems += 1;
+					else videoItems += 1;
+				} else {
+					visit(child);
+				}
+			}
 		};
 		visit(root);
 		return { rows, videoItems, skippedItems, bounded: visited <= 20000 };

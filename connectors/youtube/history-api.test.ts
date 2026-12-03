@@ -378,3 +378,57 @@ test("a history continuation that outlasts its deadline is a timeout", async () 
 	);
 	assert.equal(value.failure, "timeout");
 });
+
+test("history video entries outside a dated section are counted, so the walk cannot call them read", async () => {
+	const grid = (items: unknown[]) => ({
+		richGridRenderer: { contents: items },
+	});
+	const richItem = (inner: unknown) => ({
+		richItemRenderer: { content: inner },
+	});
+	const unsectioned = await inPage(
+		{
+			ytInitialData: initialData([
+				grid([videoRenderer("ddddddddddd"), videoRenderer("eeeeeeeeeee")]),
+			]),
+		},
+		() => readHistoryApiPage({ mode: "bootstrap" }),
+	);
+	assert.equal(unsectioned.value.ok, true);
+	assert.equal(unsectioned.value.videoItems, 2);
+	assert.equal(unsectioned.value.rows.length, 0);
+
+	// A wrapper and the video inside it are one entry, and Shorts outside a
+	// section are skipped, not counted as videos.
+	const wrapped = await inPage(
+		{
+			ytInitialData: initialData([
+				grid([
+					richItem(videoRenderer("fffffffffff")),
+					richItem(lockup("ggggggggggg")),
+					{ shortsLockupViewModel: { entityId: "short" } },
+					{ reelItemRenderer: { videoId: "hhhhhhhhhhh" } },
+				]),
+			]),
+		},
+		() => readHistoryApiPage({ mode: "bootstrap" }),
+	);
+	assert.equal(wrapped.value.videoItems, 2);
+	assert.equal(wrapped.value.skippedItems, 2);
+	assert.equal(wrapped.value.rows.length, 0);
+
+	const mixed = await inPage(
+		{
+			ytInitialData: initialData([
+				section("Today", [lockup("aaaaaaaaaaa")]),
+				grid([videoRenderer("bbbbbbbbbbb")]),
+			]),
+		},
+		() => readHistoryApiPage({ mode: "bootstrap" }),
+	);
+	assert.equal(mixed.value.videoItems, 2);
+	assert.deepEqual(
+		mixed.value.rows.map((row) => row.video_id),
+		["aaaaaaaaaaa"],
+	);
+});
