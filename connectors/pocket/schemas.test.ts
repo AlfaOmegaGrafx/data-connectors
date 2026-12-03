@@ -52,6 +52,31 @@ test("items schema accepts an archived item with no tags and null read/favorite 
 	assert.ok(result.success, JSON.stringify(result.error?.issues));
 });
 
+test("items schema rejects a numeric source timestamp at the export field", () => {
+	const result = itemsSchema.safeParse({
+		...ITEM_RECORD,
+		time_updated: 1706788800,
+	});
+	assert.equal(result.success, false);
+	assert.deepEqual(
+		result.error?.issues.map((issue) => issue.path),
+		[["time_updated"]],
+	);
+});
+
+test("items schema identifies derived flags that still hold raw status strings", () => {
+	const result = itemsSchema.safeParse({
+		...ITEM_RECORD,
+		archived: "0",
+		favorite: "1",
+	});
+	assert.equal(result.success, false);
+	assert.deepEqual(result.error?.issues.map((issue) => issue.path[0]).sort(), [
+		"archived",
+		"favorite",
+	]);
+});
+
 test("items schema accepts a tombstone (status 2 / deleted item)", () => {
 	const result = itemsSchema.safeParse({ ...ITEM_RECORD, status: "2" });
 	assert.ok(result.success, JSON.stringify(result.error?.issues));
