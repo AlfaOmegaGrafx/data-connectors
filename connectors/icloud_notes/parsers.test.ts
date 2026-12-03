@@ -446,6 +446,34 @@ function b64(s: string): string {
 	return Buffer.from(s, "utf-8").toString("base64");
 }
 
+test("readNoteRecord distinguishes an unreadable pin from an unpinned note", async () => {
+	const got = await readNoteRecord({
+		recordName: "inline-note-pin",
+		fields: {
+			TitleEncrypted: { value: null },
+			TextDataEncrypted: { value: "" },
+			IsPinned: { value: "unknown" },
+		},
+	});
+	assert.equal(got.record?.is_pinned, null);
+	assert.ok(got.unavailableFields.some(({ field, reason }) =>
+		field === "is_pinned" && reason === "expected_boolean_flag"));
+});
+
+test("readNoteRecord distinguishes unreadable attachment metadata from no attachments", async () => {
+	const got = await readNoteRecord({
+		recordName: "inline-note-attachments",
+		fields: {
+			TitleEncrypted: { value: null },
+			TextDataEncrypted: { value: "" },
+			Attachments: { value: [null] },
+		},
+	});
+	assert.equal(got.record?.has_attachments, null);
+	assert.ok(got.unavailableFields.some(({ field, reason }) =>
+		field === "has_attachments" && reason === "malformed_attachment_reference"));
+});
+
 test("buildNoteRecord: maps a well-formed CloudKit Note record to the notes schema shape", async () => {
 	const bodyText = "A synthetic note body used only for this unit test.";
 	const compressedBody = gzipSync(encodeBodyText(bodyText)).toString("base64");
