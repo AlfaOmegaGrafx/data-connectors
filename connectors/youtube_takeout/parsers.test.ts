@@ -45,6 +45,20 @@ test("parseCsvRows tolerates no trailing newline", () => {
 	]);
 });
 
+test("parseCsvRows strips the export BOM and handles CRLF separators", () => {
+	assert.deepEqual(parseCsvRows("\uFEFFId,Title\r\ndemo,Sample\r\n"), [
+		["Id", "Title"],
+		["demo", "Sample"],
+	]);
+});
+
+test("parseCsvRows preserves a quoted multiline field and an explicit empty final cell", () => {
+	assert.deepEqual(parseCsvRows('Id,Title,Note\ndemo,"first\nsecond",'), [
+		["Id", "Title", "Note"],
+		["demo", "first\nsecond", ""],
+	]);
+});
+
 test("trimmedOrNull nulls blank strings, never empty string", () => {
 	assert.equal(trimmedOrNull("  "), null);
 	assert.equal(trimmedOrNull(undefined), null);
