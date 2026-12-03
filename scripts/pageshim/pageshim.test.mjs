@@ -3860,28 +3860,131 @@ for (const handlerOn of ["renderer", "anchor"]) test(`youtube: profile email com
 	}
 });
 
-test("youtube: capped history upserts the prefix without claiming completion or checkpoint", { timeout: 180_000 }, async () => {
+const historyIds = (prefix, count) => Array.from({ length: count }, (_, index) => prefix.repeat(10) + index);
+const historyRecordId = (id) => createHash("sha256").update("history|" + id).digest("hex").slice(0, 24);
+
+test("youtube: history walks browse continuations to YouTube's own end and commits STATE on both hosts", { timeout: 180_000 }, async () => {
 	const fx = await import("./fixtures/youtube.mjs");
-	const built = await buildPageshim({ connector: "youtube", outfile: join(out, "youtube-prefix.js") });
-	const fixtures = { ...fx.youtubeFixtures, resolve: (raw) =>
-		new URL(raw).pathname === "/feed/history" ? fx.historyPrefixFixture(60) : fx.resolveFixture(raw) };
+	const built = await buildPageshim({ connector: "youtube", outfile: join(out, "youtube-history-walk.js") });
+	const [first, second, third] = [historyIds("a", 3), historyIds("b", 2), historyIds("c", 1)];
 	for (const resultStreaming of [false, true]) {
-	const run = await runHarness({ bundle: built.outfile, fixtures, scopes: ["youtube.watch_history"], resultStreaming,
-		resultSpoolDirectory: join(out, `youtube-prefix-${resultStreaming}`),
-		initialState: { "youtube.watch_history": { complete: true, backfill_anchor_id: "prior" } } });
-	assert.deepEqual(run.ret, { ok: true });
-	assertCleanRun(run);
-	const result = resultStreaming ? run.streamDone : run.result;
-	const scope = resultStreaming ? JSON.parse(await readFile(run.streamScopeFiles["youtube.watch_history"], "utf8")) : run.result["youtube.watch_history"];
-	assert.equal(scope.records.length, 50);
-	assert.deepEqual(scope.records.map((row) => row.video_id), Array.from({ length: 50 }, (_, index) => `synthetic-history-${index}`));
-	assert.equal(scope.records[0].id, createHash("sha256").update("history|synthetic-history-0").digest("hex").slice(0, 24));
-	assert.match(result.errors[0].reason, /inventory_not_proven_complete/);
-	assert.deepEqual(run.states, { "youtube.watch_history": { complete: true, backfill_anchor_id: "prior" } });
-	assert.deepEqual(run.stateMessages, []);
-	assert.equal(result.errors.length, 1);
-	assert.equal(result.errors[0].errorClass, "partial");
-	assert.match(run.data.status, /^Partial:/);
+		const requests = [];
+		const fixtures = fx.historyWalkFixtures({ first, firstToken: "t1", requests,
+			pages: { t1: fx.historyBrowsePage(second, "t2"), t2: fx.historyBrowsePage(third) } });
+		const run = await runHarness({ bundle: built.outfile, fixtures, scopes: ["youtube.watch_history"], resultStreaming,
+			resultSpoolDirectory: join(out, `youtube-history-walk-${resultStreaming}`) });
+		assert.deepEqual(run.ret, { ok: true });
+		assertCleanRun(run);
+		const result = resultStreaming ? run.streamDone : run.result;
+		const scope = resultStreaming ? JSON.parse(await readFile(run.streamScopeFiles["youtube.watch_history"], "utf8")) : run.result["youtube.watch_history"];
+		assert.deepEqual(result.errors, []);
+		assert.match(run.data.status, /^Complete!/);
+		assert.deepEqual(scope.records.map((row) => row.video_id), [...first, ...second, ...third]);
+		assert.equal(scope.records[0].id, historyRecordId(first[0]));
+		assert.deepEqual(requests.map((request) => request.token), ["t1", "t2"]);
+		for (const request of requests) assert.match(request.authorization ?? "", /^SAPISIDHASH \d+_[0-9a-f]{40}$/);
+		const state = run.states["youtube.watch_history"];
+		assert.equal(state.complete, true);
+		assert.equal(state.evidence, "youtube_history_browse_end");
+		assert.equal(state.head_anchor_ids.length, 3);
+		assert.ok(state.head_anchor_ids[0].startsWith(first[0] + "|"));
+	}
+});
+
+for (const [kind, last] of [
+	["http-error", 500],
+	["signed-out", { ...(await import("./fixtures/youtube.mjs")).historyBrowsePage(historyIds("c", 1)), responseContext: { mainAppWebResponseContext: { loggedOut: true } } }],
+	["unparsed-row", { ...(await import("./fixtures/youtube.mjs")).historyBrowsePage([]), onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [
+		{ itemSectionRenderer: { contents: [{ lockupViewModel: { contentType: "LOCKUP_CONTENT_TYPE_VIDEO" } }] } }] } }] }],
+	["repeated-token", (await import("./fixtures/youtube.mjs")).historyBrowsePage(historyIds("c", 1), "t1")],
+]) {
+	test(`youtube: history ${kind} keeps the rows read, without completion or checkpoint`, { timeout: 180_000 }, async () => {
+		const fx = await import("./fixtures/youtube.mjs");
+		const built = await buildPageshim({ connector: "youtube", outfile: join(out, `youtube-history-${kind}.js`) });
+		const [first, second] = [historyIds("a", 3), historyIds("b", 2)];
+		const prior = { "youtube.watch_history": { complete: true, backfill_anchor_id: "prior" } };
+		for (const resultStreaming of [false, true]) {
+			const fixtures = fx.historyWalkFixtures({ first, firstToken: "t1",
+				pages: { t1: fx.historyBrowsePage(second, "t2"), t2: last } });
+			const run = await runHarness({ bundle: built.outfile, fixtures, scopes: ["youtube.watch_history"], resultStreaming,
+				resultSpoolDirectory: join(out, `youtube-history-${kind}-${resultStreaming}`), initialState: structuredClone(prior) });
+			assert.deepEqual(run.ret, { ok: true });
+			assertCleanRun(run);
+			const result = resultStreaming ? run.streamDone : run.result;
+			const scope = resultStreaming ? JSON.parse(await readFile(run.streamScopeFiles["youtube.watch_history"], "utf8")) : run.result["youtube.watch_history"];
+			const saved = scope.records.map((row) => row.video_id);
+			assert.deepEqual(saved.slice(0, 5), [...first, ...second]);
+			assert.equal(result.errors.length, 1);
+			assert.match(result.errors[0].reason, /inventory_not_proven_complete/);
+			assert.equal(result.errors[0].errorClass, "partial");
+			assert.match(run.data.status, /^Partial:/);
+			assert.deepEqual(run.stateMessages, []);
+			assert.deepEqual(run.states, prior);
+		}
+	});
+}
+
+// A history row's identity is the video and its watch date, which two
+// watches can share. Rows a complete walk started with therefore never prove
+// that a later run has reached old history: each run walks to YouTube's end.
+for (const [kind, before, after] of [
+	// [A] complete; A deleted, B watched, A watched again the same day.
+	["deleted-and-rewatched", { first: ["aaaaaaaaaa0"] }, { first: ["aaaaaaaaaa0"], firstToken: "t1", pages: { t1: ["bbbbbbbbbb0"] } }],
+	// Three same-day repeat watches rebuild the saved three-row head.
+	["head-rebuilt-by-repeats", { first: historyIds("a", 3), firstToken: "t1", pages: { t1: historyIds("b", 1) } },
+		{ first: historyIds("a", 3), firstToken: "t1", pages: { t1: historyIds("n", 2) } }],
+	// The newest row was deleted and nothing was rewatched.
+	["head-deleted", { first: historyIds("a", 4) }, { first: historyIds("a", 4).slice(1), firstToken: "t1", pages: { t1: historyIds("b", 1) } }],
+]) {
+	test(`youtube: a history run after a complete walk still reads to YouTube's end (${kind})`, { timeout: 180_000 }, async () => {
+		const fx = await import("./fixtures/youtube.mjs");
+		const built = await buildPageshim({ connector: "youtube", outfile: join(out, `youtube-history-again-${kind}.js`) });
+		const fixturesFor = ({ first, firstToken, pages = {} }, requests = []) => fx.historyWalkFixtures({ first, firstToken, requests,
+			pages: Object.fromEntries(Object.entries(pages).map(([token, ids]) => [token, fx.historyBrowsePage(ids)])) });
+		const complete = await runHarness({ bundle: built.outfile, scopes: ["youtube.watch_history"], fixtures: fixturesFor(before) });
+		assertCleanRun(complete);
+		assert.equal(complete.states["youtube.watch_history"].complete, true);
+		for (const resultStreaming of [false, true]) {
+			const requests = [];
+			const run = await runHarness({ bundle: built.outfile, scopes: ["youtube.watch_history"], resultStreaming,
+				resultSpoolDirectory: join(out, `youtube-history-again-${kind}-${resultStreaming}`),
+				initialState: structuredClone(complete.states), fixtures: fixturesFor(after, requests) });
+			assertCleanRun(run);
+			const result = resultStreaming ? run.streamDone : run.result;
+			const scope = resultStreaming ? JSON.parse(await readFile(run.streamScopeFiles["youtube.watch_history"], "utf8")) : run.result["youtube.watch_history"];
+			assert.deepEqual(result.errors, []);
+			assert.match(run.data.status, /^Complete!/);
+			assert.deepEqual(requests.map((request) => request.token), ["t1"]);
+			assert.deepEqual(scope.records.map((row) => row.video_id), [...after.first, ...after.pages.t1]);
+			assert.equal(run.states["youtube.watch_history"].evidence, "youtube_history_browse_end");
+		}
+	});
+}
+
+test("youtube: a history page with an unparsed entry beside the saved head rows writes no checkpoint", { timeout: 180_000 }, async () => {
+	const fx = await import("./fixtures/youtube.mjs");
+	const built = await buildPageshim({ connector: "youtube", outfile: join(out, "youtube-history-head-gap.js") });
+	const first = historyIds("a", 3);
+	const complete = await runHarness({ bundle: built.outfile, scopes: ["youtube.watch_history"],
+		fixtures: fx.historyWalkFixtures({ first }) });
+	assertCleanRun(complete);
+	assert.equal(complete.states["youtube.watch_history"].complete, true);
+	const unreadable = { lockupViewModel: { contentType: "LOCKUP_CONTENT_TYPE_VIDEO" } };
+	const page = fx.historyBrowsePage(first, null, "Today");
+	const section = page.onResponseReceivedActions[0].appendContinuationItemsAction.continuationItems[0].itemSectionRenderer;
+	section.contents.unshift(unreadable);
+	for (const resultStreaming of [false, true]) {
+		const run = await runHarness({ bundle: built.outfile, scopes: ["youtube.watch_history"], resultStreaming,
+			resultSpoolDirectory: join(out, `youtube-history-head-gap-${resultStreaming}`),
+			initialState: structuredClone(complete.states),
+			fixtures: fx.historyWalkFixtures({ first: historyIds("n", 1), firstToken: "t1", pages: { t1: page } }) });
+		assertCleanRun(run);
+		const result = resultStreaming ? run.streamDone : run.result;
+		assert.equal(result.errors.length, 1);
+		assert.match(result.errors[0].reason, /inventory_not_proven_complete: .*\(rows_unparsed\)/);
+		assert.match(run.data.status, /^Partial:/);
+		assert.deepEqual(run.stateMessages, []);
+		assert.deepEqual(run.states, complete.states);
 	}
 });
 
