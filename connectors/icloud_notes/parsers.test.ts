@@ -694,6 +694,31 @@ test("buildNoteRecord: falls back to created/modified.timestamp when field-level
 	assert.equal(built?.modified_at, "2023-11-16T02:00:00.000Z");
 });
 
+test("readNoteRecord: an explicit epoch zero wins over record metadata", async () => {
+	const record: CloudKitRecord = {
+		recordName: "synthetic-epoch",
+		recordType: "Note",
+		fields: { CreationDate: { value: 0 } },
+		created: { timestamp: 60_000 },
+	};
+	const result = await readNoteRecord(record);
+	assert.equal(result.record?.created_at, "1970-01-01T00:00:00.000Z");
+	assert.equal(result.unavailableFields.some(({ field }) => field === "created_at"), false);
+});
+
+test("readNoteRecord: a malformed explicit timestamp is not replaced by valid metadata", async () => {
+	const record: CloudKitRecord = {
+		recordName: "synthetic-invalid-date",
+		recordType: "Note",
+		fields: { ModificationDate: { value: -1 } },
+		modified: { timestamp: 60_000 },
+	};
+	const result = await readNoteRecord(record);
+	assert.equal(result.record?.modified_at, null);
+	assert.ok(result.unavailableFields.some(({ field, reason }) =>
+		field === "modified_at" && reason === "invalid_timestamp"));
+});
+
 test("buildNoteRecord: null when recordName is absent (unusable record)", async () => {
 	assert.equal(await buildNoteRecord({ fields: {} } as CloudKitRecord), null);
 });
