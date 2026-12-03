@@ -1636,6 +1636,26 @@ test("Shop page readers recognize both origins and reject lookalike order pages 
 	}
 });
 
+const projectedOrder = {
+	id: "example-order", detailUrl: "https://shop.app/account/order-history",
+	currency: null, itemCount: null, lineItemTitles: [], merchantName: null,
+	orderNumber: null, placedAt: null, status: null, totalCents: null,
+};
+
+test("Shop order projection distinguishes a known zero from an unavailable total and item count", () => {
+	const zero = orderRecord({ ...projectedOrder, totalCents: 0, itemCount: 0 });
+	const unknown = orderRecord(projectedOrder);
+	assert.equal(zero.total_cents, 0);
+	assert.equal(zero.item_count, 0);
+	assert.equal(unknown.total_cents, null);
+	assert.equal(unknown.item_count, null);
+});
+
+test("Shop order projection retains an explicitly empty date without converting missing dates", () => {
+	assert.equal(orderRecord({ ...projectedOrder, placedAt: "" }).order_date, "");
+	assert.equal(orderRecord(projectedOrder).order_date, null);
+});
+
 test("Shop order records keep the same primary key and fingerprint fields across domains", () => {
 	const order = {
 		id: "https://shop.app/orders/same-order", detailUrl: "https://shop.app/orders/same-order",

@@ -4165,7 +4165,7 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/shopify/index.test.ts",
-			line: 1694,
+			line: 1714,
 			column: 3,
 			category: "test_assertion_sequencing",
 			note: "Run the changed-navigation and changed-URL cases in turn, each with its own recorder, before asserting prior fingerprints survive.",
@@ -6559,7 +6559,7 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/shopify/index.test.ts",
-			line: 1833,
+			line: 1853,
 			column: 3,
 			category: "test_assertion_sequencing",
 			note: "Shop navigation matrix: await each scenario to keep one Chromium instance active while checking its protocol recorder and retained state",
