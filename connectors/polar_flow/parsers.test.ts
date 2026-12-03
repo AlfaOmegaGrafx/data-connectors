@@ -40,6 +40,15 @@ function valid(stream: Stream, built: Built): Record<string, unknown> {
 	return built.record;
 }
 
+test("durationSeconds: preserves a positive subsecond interval", () => {
+	assert.equal(durationSeconds("PT0.125S"), 0.125);
+});
+
+test("durationSeconds: rejects explicit zero and date-based durations", () => {
+	assert.equal(durationSeconds("PT0S"), null);
+	assert.equal(durationSeconds("P1D"), null);
+});
+
 test("localTime normalises Polar's zoneless times and refuses anything else", () => {
 	assert.equal(localTime("2026-11-03 07:12:09.000"), "2026-11-03T07:12:09");
 	assert.equal(localTime("2026-11-03T07:12:09"), "2026-11-03T07:12:09");
