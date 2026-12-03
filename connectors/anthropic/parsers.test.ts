@@ -403,6 +403,29 @@ test("parseMessage: a control character in content is represented, not dropped",
 
 // ─── parseConversation ───────────────────────────────────────────────────
 
+test("message omission uses creation time even without a message id", async () => {
+	const { messageOmissionTimestamp } = await import("./parsers.ts");
+	const created_at = "2026-06-01T00:00:00.000Z";
+	const updated_at = "2026-06-02T00:00:00.000Z";
+	assert.equal(
+		messageOmissionTimestamp({ created_at, updated_at }),
+		Date.parse(created_at),
+	);
+});
+
+test("message omission falls back to update time or explicitly has no time", async () => {
+	const { messageOmissionTimestamp } = await import("./parsers.ts");
+	const updated_at = "2026-06-02T00:00:00.000Z";
+	assert.equal(
+		messageOmissionTimestamp({ created_at: "unknown", updated_at }),
+		Date.parse(updated_at),
+	);
+	assert.equal(
+		messageOmissionTimestamp({ created_at: "unknown", updated_at: null }),
+		null,
+	);
+});
+
 test("parseConversation: messages sorted by created_at, stable on out-of-order input", () => {
 	const parsed = parseConversation({
 		uuid: "c1",
