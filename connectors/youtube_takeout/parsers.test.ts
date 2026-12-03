@@ -227,6 +227,47 @@ test("buildWatchHistoryRecordFromEntry derives video_id via extractVideoId and d
 	assert.equal(record.description, null);
 });
 
+test("watch history keeps two watches of the same video at different times", () => {
+	const titleUrl = "https://www.youtube.com/watch?v=fixtureA123";
+	const first = buildWatchHistoryRecordFromEntry({
+		time: "2025-02-01T10:00:00Z",
+		titleUrl,
+	});
+	const later = buildWatchHistoryRecordFromEntry({
+		time: "2025-02-01T10:05:00Z",
+		titleUrl,
+	});
+	assert.ok(first);
+	assert.ok(later);
+	assert.equal(first.watched_at, "2025-02-01T10:00:00Z");
+	assert.equal(later.watched_at, "2025-02-01T10:05:00Z");
+	assert.equal(first.video_id, later.video_id);
+	assert.notEqual(first.id, later.id);
+});
+
+test("watch history takes channel title and URL from the same first subtitle", () => {
+	const record = buildWatchHistoryRecordFromEntry({
+		time: "2025-02-01T10:00:00Z",
+		titleUrl: "https://www.youtube.com/watch?v=fixtureA123",
+		subtitles: [
+			{
+				name: "Primary Channel",
+				url: "https://www.youtube.com/channel/fixture-primary",
+			},
+			{
+				name: "Secondary Channel",
+				url: "https://www.youtube.com/channel/fixture-secondary",
+			},
+		],
+	});
+	assert.ok(record);
+	assert.equal(record.channel_title, "Primary Channel");
+	assert.equal(
+		record.channel_url,
+		"https://www.youtube.com/channel/fixture-primary",
+	);
+});
+
 test("buildWatchHistoryRecordFromEntry returns null when the shared builder does (no timestamp)", () => {
 	assert.equal(buildWatchHistoryRecordFromEntry({ title: "no time" }), null);
 });
