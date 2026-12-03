@@ -125,6 +125,21 @@ test("parseDurationSeconds: parses an hours-and-minutes display string", () => {
 	assert.equal(parseDurationSeconds("1 hour 12 minutes"), 4320);
 });
 
+test("parseDurationSeconds preserves an hours-only duration", () => {
+	assert.equal(parseDurationSeconds("2 hours"), 7200);
+});
+
+test("receiptRecord preserves a fare label when its amount is unavailable", () => {
+	const record = receiptRecord("invented-trip", [
+		{ slug: "fare_total", label: "Total", amountRaw: "$11.00" },
+		{ slug: "example_fee", label: "Example fee", amountRaw: "Unavailable" },
+	]);
+	assert.equal(record?.fare_total_cents, 1100);
+	assert.deepEqual(record?.fare_breakdown, [
+		{ label: "Example fee", amount_cents: null },
+	]);
+});
+
 test("parseDurationSeconds: returns null for empty/unparseable input", () => {
 	assert.equal(parseDurationSeconds(null), null);
 	assert.equal(parseDurationSeconds(""), null);
