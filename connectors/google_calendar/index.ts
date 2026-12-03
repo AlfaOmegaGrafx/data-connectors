@@ -50,6 +50,7 @@ import {
 import { walkPagesWithCeiling } from "../../packages/polyfill-connectors/src/page-ceiling.ts";
 import { google_calendarPacingProfile } from "../../packages/polyfill-connectors/src/provider-profile.ts";
 import {
+	CalendarApiError,
 	type CalendarEvent,
 	type CalendarListEntry,
 	CalendarSyncTokenExpiredError,
@@ -387,7 +388,25 @@ export async function collectGoogleCalendar(
 			cursor: eventsCursor,
 			maxPages: maxPagesPerCalendar,
 			priorSyncToken: priorCalendarState?.sync_token,
+		}).catch((error: unknown) => {
+			const cause =
+				error instanceof Error && "originalCause" in error
+					? error.originalCause
+					: error;
+			if (
+				!(cause instanceof CalendarApiError) ||
+				!(
+					cause.status === 408 ||
+					cause.status === 429 ||
+					(cause.status >= 500 && cause.status <= 599)
+				)
+			) {
+				throw error;
+			}
+			return null;
 		});
+		// A transient failure leaves this calendar's prior state intact and uncovered.
+		if (result === null) continue;
 		// A syncToken response is a PARTIAL delta (only changed/deleted events
 		// surface), so pruning is only valid on the full-resync path — the same
 		// rule Gmail/YNAB apply to their own delta vs. full-scan cursors.
