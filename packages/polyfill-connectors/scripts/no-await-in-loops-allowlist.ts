@@ -3009,8 +3009,15 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 			note: "loadExports(): sequential file progress follows the discovered source order",
 		},
 		{
+			path: "connectors/google_maps_data_portability/index.test.ts",
+			line: 593,
+			column: 3,
+			category: "test_assertion_sequencing",
+			note: "Each export state is collected before asserting its coverage, so the COMPLETE case cannot mask an incomplete state.",
+		},
+		{
 			path: "connectors/google_maps_data_portability/index.ts",
-			line: 314,
+			line: 315,
 			column: 18,
 			category: "dependent_pagination",
 			note: "collectResourceGroup(): next request depends on the prior page's cursor/offset/response",
