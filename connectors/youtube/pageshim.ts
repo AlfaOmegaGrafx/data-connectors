@@ -50,6 +50,17 @@ export async function collectYoutubeHistoryPageShim(ctx: Parameters<typeof colle
 		recovery_hint: { action: "retry_by_runtime", retryable: true } });
 	try {
 		await ctx.page.goto("https://www.youtube.com/feed/history");
+	} catch {
+		await ctx.emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason: "inventory_not_proven_complete",
+			message: "YouTube mobile history could not be opened. No history was read. Reopen YouTube and retry.",
+			recovery_hint: { action: "retry_by_runtime", retryable: true },
+		});
+		return;
+	}
+	try {
 		if (!(await hasYoutubeSession(ctx.page))) { await incomplete(); return; }
 		const end = await ctx.page.evaluate(readListEnd as never, { kind: "history", sessionPresent: true }) as unknown as ReturnType<typeof readListEnd>;
 		if (end.pageBlocked) { await incomplete(); return; }
