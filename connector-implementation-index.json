@@ -16061,6 +16061,7 @@
 				"streams": [
 					{
 						"name": "events",
+						"required": true,
 						"description": "Calendar events from .ics files.",
 						"display": {
 							"label": "Your calendar events",
@@ -25278,7 +25279,7 @@
 				},
 				"connector_key": "slack-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/slack-browser",
-				"version": "0.1.13",
+				"version": "0.1.14",
 				"display_name": "Slack (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
