@@ -219,6 +219,29 @@ test("tripRecord: falls back to vehicleDisplayName when receipt carries no vehic
 	assert.equal(record.product_type, "UberX");
 });
 
+test("tripRecord: intermediate waypoints do not replace the first and last labels", () => {
+	const got = tripRecord(
+		"synthetic-waypoints",
+		{
+			waypoints: ["Start", "Intermediate A", "Intermediate B", "Finish"],
+		},
+		undefined,
+	);
+	assert.equal(got?.pickup_address, "Start");
+	assert.equal(got?.dropoff_address, "Finish");
+});
+
+test("tripRecord: prefers a supplied receipt product over a different trip display name", () => {
+	const got = tripRecord(
+		"synthetic-product",
+		{
+			vehicleDisplayName: "Legacy Label",
+		},
+		{ vehicleType: "Current Label" },
+	);
+	assert.equal(got?.product_type, "Current Label");
+});
+
 test("tripRecord: nulls every field cleanly with no trip evidence beyond an id", () => {
 	const record = tripRecord("trip-3", {}, undefined);
 	assert.ok(record);
