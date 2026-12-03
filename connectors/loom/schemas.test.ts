@@ -124,6 +124,33 @@ test("videos schema rejects a non-URL share_url", () => {
 	);
 });
 
+test("video duration rejects fractional seconds at the duration field", () => {
+	const result = videosSchema.safeParse({
+		...VIDEO_RECORD,
+		duration_seconds: 1.5,
+	});
+	assert.equal(result.success, false);
+	assert.deepEqual(
+		result.error?.issues.map((issue) => issue.path),
+		[["duration_seconds"]],
+	);
+	assert.equal(
+		videosSchema.safeParse({ ...VIDEO_RECORD, duration_seconds: 0 }).success,
+		true,
+	);
+});
+
+test("a transcript must identify the video it belongs to", () => {
+	const { video_id: _, ...unlinked } = TRANSCRIPT_RECORD;
+	const result = transcriptsSchema.safeParse(unlinked);
+	assert.equal(result.success, false);
+	assert.deepEqual(
+		result.error?.issues.map((issue) => issue.path),
+		[["video_id"]],
+	);
+	assert.equal(transcriptsSchema.safeParse(TRANSCRIPT_RECORD).success, true);
+});
+
 test("validateRecord routes both streams and passes unknown streams through", () => {
 	assert.equal(validateRecord("videos", VIDEO_RECORD).ok, true);
 	assert.equal(validateRecord("transcripts", TRANSCRIPT_RECORD).ok, true);
