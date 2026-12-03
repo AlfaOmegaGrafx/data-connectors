@@ -43,7 +43,7 @@ import {
 	SIGN_IN_ORIGIN,
 	SIGN_IN_SETTLE,
 } from "./index.ts";
-import { activityRow, sleepRow } from "./parsers.ts";
+import { activityRow, activityRows, hrvRows, sleepRow } from "./parsers.ts";
 
 const NOW = new Date("2026-09-20T13:30:00.000Z");
 const APP = "https://connect.garmin.com/app/";
@@ -1222,6 +1222,19 @@ test("inRange holds a start to its grant as the runtime does, every fractional d
 });
 
 // ── Layer 3.1: probes ──────────────────────────────────────────────────────
+test("Garmin HRV envelope distinguishes verified empty from a missing list", () => {
+	assert.deepEqual(hrvRows(null), []);
+	assert.deepEqual(hrvRows({ hrvSummaries: [] }), []);
+	assert.equal(hrvRows({}), null);
+	assert.equal(hrvRows({ hrvSummaries: {} }), null);
+});
+
+test("Garmin activity rows distinguish an empty response from an unexpected envelope", () => {
+	assert.deepEqual(activityRows(null), []);
+	assert.deepEqual(activityRows([]), []);
+	assert.equal(activityRows({ activities: [] }), null);
+});
+
 test("probeSession from about:blank goes to the app once, then finds the session", async () => {
 	const s = site({ url: "about:blank" });
 	assert.equal(await probeSession(pageOn(s)), true);
