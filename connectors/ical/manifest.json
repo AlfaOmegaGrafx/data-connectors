@@ -40,6 +40,7 @@
 	"streams": [
 		{
 			"name": "events",
+			"required": true,
 			"description": "Calendar events from .ics files.",
 			"display": {
 				"label": "Your calendar events",
