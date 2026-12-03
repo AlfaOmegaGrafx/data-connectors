@@ -98,6 +98,11 @@ test("parseDistanceMeters: converts kilometers to meters", () => {
 	assert.equal(parseDistanceMeters("29.49", "kilometers"), 29_490);
 });
 
+test("parseDistanceMeters: a blank display distance is missing, not zero", () => {
+	assert.equal(parseDistanceMeters("   ", "miles"), null);
+	assert.equal(parseDistanceMeters("0", "miles"), 0);
+});
+
 test("parseDistanceMeters: converts miles to meters", () => {
 	assert.equal(parseDistanceMeters("10", "miles"), 16_093.44);
 });
