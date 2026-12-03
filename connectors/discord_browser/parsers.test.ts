@@ -194,6 +194,36 @@ test("connection records never carry a third-party access token", () => {
 	});
 });
 
+test("linked accounts with the same local identifier stay distinct by service", () => {
+	const parsed = buildConnectionRecords([
+		{ id: "demo", type: "one", verified: false },
+		{ id: "demo", type: "two", verified: true },
+	]);
+	assert.ok(parsed.ok);
+	assert.equal(parsed.unreadable, 0);
+	assert.deepEqual(
+		parsed.records.map(({ id, verified }) => ({ id, verified })),
+		[
+			{ id: "one:demo", verified: false },
+			{ id: "two:demo", verified: true },
+		],
+	);
+});
+
+test("an unreadable connection does not discard a readable sibling", () => {
+	const parsed = buildConnectionRecords([
+		{ id: "missing-type" },
+		{ type: "demo" },
+		{ type: "demo", id: "kept" },
+	]);
+	assert.ok(parsed.ok);
+	assert.equal(parsed.unreadable, 2);
+	assert.deepEqual(
+		parsed.records.map(({ id }) => id),
+		["demo:kept"],
+	);
+});
+
 test("a search page yields one hit per group and drops the context messages", () => {
 	const parsed = parseSearchPage(fixture("search-messages.json"), SEARCHED);
 	assert.ok(parsed.ok);
