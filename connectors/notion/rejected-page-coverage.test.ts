@@ -221,6 +221,26 @@ test("a clean enumeration still reads fully covered", async () => {
 	assert.equal(coverage.covered, 2);
 });
 
+test("an invalid page ID is considered but the only page is not covered or emitted", async () => {
+	const messages = await runWithPages(`[${page("not-a-uuid", "Invented")}]`);
+	const coverage = pagesCoverage(messages);
+	assert.equal(coverage.considered, 1);
+	assert.equal(coverage.covered, 0);
+	assert.equal(
+		messages.some((m) => m.type === "RECORD" && m.stream === "pages"),
+		false,
+	);
+});
+
+test("a title at the schema limit remains covered", async () => {
+	const messages = await runWithPages(
+		`[${page(GOOD_PAGE_ID, "x".repeat(4000))}]`,
+	);
+	const coverage = pagesCoverage(messages);
+	assert.equal(coverage.considered, 1);
+	assert.equal(coverage.covered, 1);
+});
+
 test("a steady-state run whose cursor suppresses every page still reads fully covered", async () => {
 	// The incremental path: a cursor newer than every page means nothing is
 	// emitted. Those pages were still enumerated and accounted for — an earlier
