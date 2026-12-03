@@ -665,6 +665,89 @@ test("steamCollect - rejects a vanity resolver response that is not a SteamID64"
 	}
 });
 
+test("keeps successful persona batches when a later batch fails", async () => {
+	const owner = "76561198012345678";
+	const friends = Array.from({ length: 101 }, (_, i) => ({
+		steamid: String(76561198000000000n + BigInt(i)),
+		relationship: "friend",
+		friend_since: 1_700_000_000,
+	}));
+	const originalFetch = globalThis.fetch;
+	let secondBatchFails = true;
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		if (url.pathname.endsWith("/GetFriendList/v0001")) {
+			return Response.json({ friendslist: { friends } });
+		}
+		assert.ok(url.pathname.endsWith("/GetPlayerSummaries/v0002"));
+		const ids = (url.searchParams.get("steamids") ?? "").split(",");
+		if (ids.length === 1 && secondBatchFails)
+			throw new Error("synthetic batch failure");
+		return Response.json({
+			response: {
+				players: ids.map((steamid) => ({
+					steamid,
+					personaname: "Person " + steamid,
+				})),
+			},
+		});
+	};
+	const run = async (state: Record<string, unknown>) => {
+		const records: Record<string, unknown>[] = [];
+		let checkpoint: Record<string, unknown> | undefined;
+		let gap = false;
+		await steamCollect({
+			state,
+			requested: new Map([["friends", { name: "friends" }]]),
+			credentials: { STEAM_API_KEY: "synthetic-api-key", STEAM_USER_ID: owner },
+			emit: async (message) => {
+				if (message.type === "STATE" && message.stream === "friends")
+					checkpoint = message.cursor as Record<string, unknown>;
+				if (
+					message.type === "SKIP_RESULT" &&
+					message.reason === "steam_friend_persona_batch_incomplete"
+				)
+					gap =
+						typeof message.recovery_hint === "object" &&
+						message.recovery_hint?.retryable === true;
+			},
+			emitRecord: async (stream, data) => {
+				assert.equal(stream, "friends");
+				records.push(data);
+			},
+			progress: async () => {},
+		});
+		return { records, checkpoint, gap };
+	};
+	try {
+		const first = await run({});
+		assert.equal(first.records.length, 101);
+		assert.equal(
+			first.records[0]?.persona_name,
+			"Person " + friends[0]!.steamid,
+		);
+		assert.equal(first.gap, true);
+		secondBatchFails = false;
+		const complete = await run({});
+		assert.equal(
+			complete.records.at(-1)?.persona_name,
+			"Person " + friends[100]!.steamid,
+		);
+		secondBatchFails = true;
+		const retry = await run({ friends: complete.checkpoint });
+		assert.equal(retry.gap, true);
+		assert.ok(
+			!retry.records.some((row) => row.steamid === friends[100]!.steamid),
+		);
+		assert.deepEqual(
+			retry.checkpoint?.fingerprints,
+			complete.checkpoint?.fingerprints,
+		);
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});
+
 function startSteamFixtureServer(
 	requiredEndpoint401: boolean,
 ): Promise<{ stop: () => Promise<void>; url: string }> {

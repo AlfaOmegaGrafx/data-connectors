@@ -735,7 +735,8 @@ const PLAYER_SUMMARIES_BATCH_SIZE = 100;
 /**
  * Batch-fetch persona fields (name, avatar, profile URL) for a set of
  * steamids via GetPlayerSummaries, chunked at the API's 100-id-per-call
- * limit. Returns a map keyed by steamid; a steamid absent from the response
+ * limit. Keep successful summaries and separately report failed batches.
+ * A steamid absent from a successful response
  * (private profile, deleted account) is simply absent from the map, and
  * `friendRecord` treats that as `null` persona fields rather than failing
  * the whole friends stream.
@@ -743,28 +744,34 @@ const PLAYER_SUMMARIES_BATCH_SIZE = 100;
 async function fetchPlayerSummaries(
 	apiKey: string,
 	steamids: readonly string[],
-): Promise<Map<string, SteamPlayerSummary>> {
-	const out = new Map<string, SteamPlayerSummary>();
+): Promise<{
+	personas: Map<string, SteamPlayerSummary>;
+	incomplete: Set<string>;
+}> {
+	const personas = new Map<string, SteamPlayerSummary>();
+	const incomplete = new Set<string>();
 	for (let i = 0; i < steamids.length; i += PLAYER_SUMMARIES_BATCH_SIZE) {
 		const batch = steamids.slice(i, i + PLAYER_SUMMARIES_BATCH_SIZE);
 		if (batch.length === 0) {
 			continue;
 		}
-		const res = await steamApiRequest<GetPlayerSummariesResponse>(
-			"/ISteamUser/GetPlayerSummaries/v0002",
-			apiKey,
-			{ steamids: batch.join(",") },
-		);
-		const response = requireSteamResponse(res);
-		const players = requireSteamArray<SteamPlayerSummary>(
-			response.players,
-			"response.players",
-		);
-		for (const player of players) {
-			out.set(player.steamid, player);
+		try {
+			const res = await steamApiRequest<GetPlayerSummariesResponse>(
+				"/ISteamUser/GetPlayerSummaries/v0002",
+				apiKey,
+				{ steamids: batch.join(",") },
+			);
+			const response = requireSteamResponse(res);
+			const players = requireSteamArray<SteamPlayerSummary>(
+				response.players,
+				"response.players",
+			);
+			for (const player of players) personas.set(player.steamid, player);
+		} catch {
+			for (const steamid of batch) incomplete.add(steamid);
 		}
 	}
-	return out;
+	return { personas, incomplete };
 }
 
 async function collectFriends(
@@ -808,28 +815,52 @@ async function collectFriends(
 		count: friends.length,
 	});
 
-	// Best-effort persona hydration: a failure here (rate limit, transient
-	// error) must not fail the whole friends stream, since relationship data
-	// (the required D3 parity fields) is already in hand. A degraded fetch
-	// falls back to an empty map, so every friend record still emits with
-	// null persona fields instead of the run aborting.
-	const personas = await fetchPlayerSummaries(
+	const { personas, incomplete } = await fetchPlayerSummaries(
 		apiKey,
 		friends.map((friend) => friend.steamid),
-	).catch((): Map<string, SteamPlayerSummary> => new Map());
+	);
 
 	const friendsCursor = openFingerprintCursor(
 		(newState.friends as unknown) ?? {},
 	);
+	const records = friends.map((friend) =>
+		friendRecord(friend, steamid, personas.get(friend.steamid)),
+	);
+	// A known friend with temporarily unavailable enrichment must not be
+	// overwritten with null. New friends still contribute relationship data.
 	const coverage = await emitSteamSnapshotRecords(
 		"friends",
-		friends.map((friend) =>
-			friendRecord(friend, steamid, personas.get(friend.steamid)),
-		),
-		friendsCursor,
+		records,
+		{
+			...friendsCursor,
+			shouldEmit: (record) => {
+				const { id, steamid: friendId } = record;
+				if (
+					typeof id === "string" &&
+					typeof friendId === "string" &&
+					incomplete.has(friendId) &&
+					friendsCursor.priorFingerprint(id) !== undefined
+				)
+					return false;
+				return friendsCursor.shouldEmit(record);
+			},
+		},
 		deps.emitRecord,
 	);
-	friendsCursor.dropUnseenIds();
+	if (incomplete.size === 0) {
+		friendsCursor.dropUnseenIds();
+	} else {
+		// The cursor preserves fingerprints of skipped records. A complete
+		// run will retry the enrichment and can safely prune records.
+		await deps.emit({
+			type: "SKIP_RESULT",
+			stream: "friends",
+			reason: "steam_friend_persona_batch_incomplete",
+			message:
+				"Some Steam friend names and avatars could not be refreshed. The sync can retry.",
+			recovery_hint: { action: "retry_by_runtime", retryable: true },
+		});
+	}
 	newState.friends = {
 		fetched_at: nowIso(),
 		fingerprints: friendsCursor.toState(),
