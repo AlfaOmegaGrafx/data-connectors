@@ -40,6 +40,15 @@ test("parseCurrencyCents: returns null for empty/unparseable input", () => {
 	assert.equal(parseCurrencyCents("Unable to display"), null);
 });
 
+test("tripRecord preserves the sign of a padded refund fare", () => {
+	const fare = "  -$4.50  ";
+	const record = tripRecord("fixture-trip", { fare }, undefined);
+	assert.ok(record);
+	assert.equal(record.fare_total, fare);
+	assert.equal(record.fare_total_cents, -450);
+	assert.equal(parseCurrencyCents(" ($4.50) "), -450);
+});
+
 test("parseCurrencyCode: resolves a known currency symbol", () => {
 	assert.equal(parseCurrencyCode("$18.42"), "USD");
 	assert.equal(parseCurrencyCode("€40.95"), "EUR");
