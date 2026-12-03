@@ -190,6 +190,18 @@ test("orderRecord: item_count is null when orderItems is entirely absent", () =>
 	assert.equal(record?.item_count, null);
 });
 
+test("orderRecord: an unreadable orderItems field does not assert zero items", () => {
+	const [node] = parseOrdersResponse({
+		data: {
+			orders: [
+				{ orderUuid: "fixture-order", orderItems: { unavailable: true } },
+			],
+		},
+	});
+	assert.ok(node);
+	assert.equal(orderRecord(node)?.item_count, null);
+});
+
 test("orderRecord: missing money fields become null, never zero-guessed", () => {
 	const record = orderRecord({
 		orderUuid: "order-bare",
