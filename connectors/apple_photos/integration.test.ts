@@ -422,6 +422,66 @@ test("apple_photos groups ordinary extensionless and unusual files without expos
 	}
 });
 
+test("photo record uses an uploaded blob's digest and size as the authoritative bytes", async () => {
+	const { buildPhotoRecord, hashId } = await import("./parsers.ts");
+	const blob = {
+		blob_id: "synthetic",
+		mime_type: "image/jpeg",
+		sha256: "b".repeat(64),
+		size_bytes: 12,
+	};
+	const record = buildPhotoRecord(
+		{
+			path: "/synthetic/photo.jpg",
+			sizeBytes: 42,
+			mtimeIso: "2030-01-01T00:00:00.000Z",
+		},
+		"photo.jpg",
+		{
+			blobRef: blob,
+			contentSha256: "a".repeat(64),
+			hydrationError: null,
+			hydrationStatus: "hydrated",
+			sizeBytes: 42,
+		},
+	);
+	assert.equal(record.content_sha256, blob.sha256);
+	assert.equal(record.size_bytes, blob.size_bytes);
+	assert.equal(record.id, hashId(`photo|${blob.sha256}`));
+});
+
+test("photo identity is unchanged when deferred bytes later get a blob reference", async () => {
+	const { buildPhotoRecord } = await import("./parsers.ts");
+	const file = {
+		path: "/synthetic/photo.jpg",
+		sizeBytes: 12,
+		mtimeIso: "2030-01-01T00:00:00.000Z",
+	};
+	const digest = "a".repeat(64);
+	const before = buildPhotoRecord(file, "photo.jpg", {
+		blobRef: null,
+		contentSha256: digest,
+		hydrationError: null,
+		hydrationStatus: "unavailable",
+		sizeBytes: 12,
+	});
+	const after = buildPhotoRecord(file, "photo.jpg", {
+		blobRef: {
+			blob_id: "synthetic",
+			mime_type: "image/jpeg",
+			sha256: digest,
+			size_bytes: 12,
+		},
+		contentSha256: digest,
+		hydrationError: null,
+		hydrationStatus: "hydrated",
+		sizeBytes: 12,
+	});
+	assert.equal(before.blob_ref, null);
+	assert.ok(after.blob_ref);
+	assert.equal(before.id, after.id);
+});
+
 test("apple_photos cursor carries forward: a second run with prior STATE only emits newer files", async () => {
 	const older = new Date("2024-06-01T00:00:00.000Z");
 	const newer = new Date("2024-06-10T00:00:00.000Z");
