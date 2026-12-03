@@ -675,6 +675,43 @@ test("fix 5: the in-page walk reports a non-200 page mid-walk as incomplete", as
 	);
 });
 
+test("a successful local page without a message list is incomplete, not the store's end", async () => {
+	const chatId = "peer-one@lid";
+	const stub = stubChat({ chatId, total: MESSAGE_PAGE_SIZE + 1, inMemory: 1 });
+	const originalFind = stub.modules.WAWebDBMessageFindLocal.msgFindBefore;
+	const page = vmRunner({
+		...stub.modules,
+		WAWebDBMessageFindLocal: {
+			async msgFindBefore(args: Parameters<typeof originalFind>[0]) {
+				if (stub.calls() === 1) return { status: 200 };
+				return originalFind(args);
+			},
+		},
+	});
+	const walk = (await readChatMessages(page, chatId)) as {
+		complete: boolean;
+		stop: string;
+		messages: unknown[];
+	};
+	assert.equal(walk.complete, false);
+	assert.equal(walk.stop, "missing_messages");
+	assert.equal(
+		walk.messages.length,
+		MESSAGE_PAGE_SIZE,
+		"the earlier page is kept",
+	);
+	const ended = (await readChatMessages(vmRunner(stub.modules), chatId)) as {
+		complete: boolean;
+		stop: string;
+	};
+	assert.equal(
+		ended.complete,
+		true,
+		"an actual empty list still ends the walk",
+	);
+	assert.equal(ended.stop, "short_page");
+});
+
 test("fix 5: the in-page walk ends a chunk on its page budget and says more remains", async () => {
 	const stub = stubChat({
 		chatId: "peer-one@lid",
@@ -980,4 +1017,17 @@ test("manifest: no stream claims incremental reads, messages are mutable, groups
 		assert.equal(s.incremental, false, String(s.name));
 	assert.equal(byName.get("messages")?.semantics, "mutable_state");
 	assert.equal(byName.get("groups")?.consent_time_field, undefined);
+});
+
+test("timestamps preserve UTC milliseconds and do not coerce strings", () => {
+	assert.equal(secondsToIso(1_704_067_200.125), "2024-01-01T00:00:00.125Z");
+	assert.equal(secondsToIso("1704067200.125"), null);
+	assert.equal(secondsToIso(Number.POSITIVE_INFINITY), null);
+});
+
+test("timestamps accept the inclusive source range and reject adjacent seconds", () => {
+	assert.equal(secondsToIso(946_684_800), "2000-01-01T00:00:00.000Z");
+	assert.equal(secondsToIso(7_258_118_400), "2200-01-01T00:00:00.000Z");
+	assert.equal(secondsToIso(946_684_799), null);
+	assert.equal(secondsToIso(7_258_118_401), null);
 });

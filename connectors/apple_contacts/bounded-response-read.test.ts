@@ -203,3 +203,43 @@ test("describeBoundedReadRejection: produces a size-only message with no body co
 	assert.match(msg, /999/);
 	assert.match(msg, /100/);
 });
+
+test("readBoundedText: a read error after a chunk rejects and releases the reader lock", async () => {
+	const failure = new Error("invented stream read failure");
+	let reads = 0;
+	const body = new ReadableStream<Uint8Array>({
+		pull(controller) {
+			if (reads++ === 0) {
+				controller.enqueue(new TextEncoder().encode("partial"));
+			} else {
+				controller.error(failure);
+			}
+		},
+	});
+
+	await assert.rejects(
+		readBoundedText({ headers: { get: () => null }, body }, 1024),
+		(error: unknown) => error === failure,
+	);
+	assert.equal(reads, 2);
+	assert.equal(body.locked, false);
+});
+
+test("readBoundedText: an already locked body fails without disturbing its existing reader", async () => {
+	const body = streamOf(["invented"]);
+	const existing = body.getReader();
+	try {
+		await assert.rejects(
+			readBoundedText({ headers: { get: () => null }, body }, 1024),
+			TypeError,
+		);
+		assert.equal(body.locked, true);
+		const next = await existing.read();
+		assert.deepEqual(next, {
+			done: false,
+			value: new TextEncoder().encode("invented"),
+		});
+	} finally {
+		existing.releaseLock();
+	}
+});

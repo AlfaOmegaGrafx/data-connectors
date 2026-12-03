@@ -107,7 +107,7 @@ export function toInstant(value: unknown): string | null {
 export function toOffset(value: unknown): string | null {
 	if (value === "Z") return "+00:00";
 	if (typeof value !== "string") return null;
-	const match = /^([+-])(\d{2}):?(\d{2})$/.exec(value);
+	const match = /^([+-])([01]\d|2[0-3]):?([0-5]\d)$/.exec(value);
 	return match ? `${match[1]}${match[2]}:${match[3]}` : null;
 }
 

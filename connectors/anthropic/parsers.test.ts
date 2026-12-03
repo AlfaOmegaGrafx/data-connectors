@@ -403,6 +403,29 @@ test("parseMessage: a control character in content is represented, not dropped",
 
 // ─── parseConversation ───────────────────────────────────────────────────
 
+test("message omission uses creation time even without a message id", async () => {
+	const { messageOmissionTimestamp } = await import("./parsers.ts");
+	const created_at = "2026-06-01T00:00:00.000Z";
+	const updated_at = "2026-06-02T00:00:00.000Z";
+	assert.equal(
+		messageOmissionTimestamp({ created_at, updated_at }),
+		Date.parse(created_at),
+	);
+});
+
+test("message omission falls back to update time or explicitly has no time", async () => {
+	const { messageOmissionTimestamp } = await import("./parsers.ts");
+	const updated_at = "2026-06-02T00:00:00.000Z";
+	assert.equal(
+		messageOmissionTimestamp({ created_at: "unknown", updated_at }),
+		Date.parse(updated_at),
+	);
+	assert.equal(
+		messageOmissionTimestamp({ created_at: "unknown", updated_at: null }),
+		null,
+	);
+});
+
 test("parseConversation: messages sorted by created_at, stable on out-of-order input", () => {
 	const parsed = parseConversation({
 		uuid: "c1",
@@ -480,6 +503,37 @@ test("parseProjectDocument: reads uuid, and candidate filename/content keys", ()
 		create_time: "2025-01-01T00:00:00.000Z",
 		update_time: null,
 	});
+});
+
+test("parseProjectDocument prefers canonical fields when aliases are also supplied", () => {
+	const doc = parseProjectDocument(
+		{
+			uuid: "fixture-primary",
+			id: "fixture-legacy",
+			filename: "primary.txt",
+			file_name: "legacy.txt",
+			content: "primary body",
+			text: "legacy body",
+		},
+		"fixture-project",
+	);
+	assert.equal(doc?.id, "fixture-primary");
+	assert.equal(doc?.filename, "primary.txt");
+	assert.equal(doc?.content, "primary body");
+});
+
+test("parseProjectDocument preserves legacy aliases when canonical fields are absent", () => {
+	const doc = parseProjectDocument(
+		{
+			id: "fixture-legacy",
+			file_name: "legacy.txt",
+			body: "legacy body",
+		},
+		"fixture-project",
+	);
+	assert.equal(doc?.id, "fixture-legacy");
+	assert.equal(doc?.filename, "legacy.txt");
+	assert.equal(doc?.content, "legacy body");
 });
 
 test("parseProjectDocument: a doc with no uuid is dropped, never fabricates an id", () => {
@@ -1052,6 +1106,18 @@ test("no text field is ever truncated to a former schema cap", () => {
 		true,
 		"the schema accepts the untruncated values",
 	);
+});
+
+test("inline text budget admits an exact-fit ordinary string and refuses one more unit", async () => {
+	const { escapedLengthExceeds } = await import("./safe-escape.ts");
+	assert.equal(escapedLengthExceeds("hello", 5).exceeds, false);
+	assert.equal(escapedLengthExceeds("hello!", 5).exceeds, true);
+});
+
+test("inline text budget counts supplementary Unicode in UTF-16 units", async () => {
+	const { escapedLengthExceeds } = await import("./safe-escape.ts");
+	assert.equal(escapedLengthExceeds("🙂", 2).exceeds, false);
+	assert.equal(escapedLengthExceeds("🙂", 1).exceeds, true);
 });
 
 test("a field whose escaped text is over the inline cap is left absent and counted, never cut", () => {

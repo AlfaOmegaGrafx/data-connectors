@@ -149,6 +149,26 @@ test("parseTransactionStory preserves an unknown payment amount as null", () => 
 	}
 });
 
+const SYNTHETIC_CHARGE: VenmoStory = {
+	id: "synthetic-story",
+	date_created: "2026-01-01T00:00:00Z",
+	payment: { id: "synthetic-payment", action: "charge" },
+};
+
+test("a zero-valued charge retains integer zero in the record", () => {
+	const record = validTransactionRecord({
+		...SYNTHETIC_CHARGE,
+		payment: { ...SYNTHETIC_CHARGE.payment, amount: 0 },
+	}, "synthetic-owner");
+	assert.equal(record.payment_type, "charge");
+	assert.equal(record.amount_cents, 0);
+});
+
+test("a charge without an observed amount does not invent a null or zero", () => {
+	const record = validTransactionRecord(SYNTHETIC_CHARGE, "synthetic-owner");
+	assert.equal(Object.hasOwn(record, "amount_cents"), false);
+});
+
 test("parseTransactionStory normalizes zone-less dates and retains alphanumeric payment ids", () => {
 	const record = validTransactionRecord(
 		{
