@@ -280,6 +280,28 @@ test("partial payment snapshots cannot validate as complete", () => {
 	}
 });
 
+test("a present nonnumeric amount does not become a valid unknown amount", () => {
+	const parsed = parseTransactionStory({
+		...RAW_PAY_STORY,
+		payment: { ...RAW_PAY_STORY.payment, amount: "unknown" as unknown as number },
+	}, RAW_USER.id);
+	assert.equal(parsed.kind, "record");
+	if (parsed.kind !== "record") return;
+	assert.ok(Number.isNaN(parsed.record.amount_cents));
+	assert.equal(validateRecord("transactions", parsed.record).ok, false);
+});
+
+test("a present date-only value does not validate as a transaction instant", () => {
+	const parsed = parseTransactionStory({
+		...RAW_PAY_STORY,
+		date_created: "2026-01-01",
+	}, RAW_USER.id);
+	assert.equal(parsed.kind, "record");
+	if (parsed.kind !== "record") return;
+	assert.equal(parsed.record.date_created, "2026-01-01");
+	assert.equal(validateRecord("transactions", parsed.record).ok, false);
+});
+
 test("explicit source nulls remain null, including unknown actor ownership", () => {
 	const user = { ...RAW_USER, phone: null, about: null };
 	for (const parse of [profileRecord, userRecord]) {
