@@ -186,6 +186,56 @@ test("budgets considered: a steady-state run declares covered === considered whi
 	);
 });
 
+test("budget record delivery failure does not declare coverage or advance state", async () => {
+	const h = makeHarness();
+	const newState: Record<string, unknown> = {};
+	const failure = new Error("synthetic record sink failure");
+	await assert.rejects(
+		emitBudgetsStream({
+			budgets: [makeBudget()],
+			state: {},
+			newState,
+			emit: h.emit,
+			trackAndEmit: async () => {
+				throw failure;
+			},
+		}),
+		(error) => error === failure,
+	);
+	assert.equal(budgetsSelfCoverage(h.messages), undefined);
+	assert.equal(
+		h.messages.some((message) => message.type === "STATE"),
+		false,
+	);
+	assert.deepEqual(newState, {});
+});
+
+test("budget checkpoint delivery failure does not update in-memory state", async () => {
+	const h = makeHarness();
+	const newState: Record<string, unknown> = {};
+	const failure = new Error("synthetic checkpoint sink failure");
+	await assert.rejects(
+		emitBudgetsStream({
+			budgets: [makeBudget()],
+			state: {},
+			newState,
+			emit: async (message) => {
+				if (message.type === "STATE") throw failure;
+				await h.emit(message);
+			},
+			trackAndEmit: h.trackAndEmit,
+		}),
+		(error) => error === failure,
+	);
+	assert.equal(h.emitted.length, 1);
+	assert.equal(budgetsSelfCoverage(h.messages)?.covered, 1);
+	assert.equal(
+		h.messages.some((message) => message.type === "STATE"),
+		false,
+	);
+	assert.deepEqual(newState, {});
+});
+
 test("budgets considered: a one-changed run keeps covered === considered", async () => {
 	const run1 = makeHarness();
 	await emitBudgetsStream({
