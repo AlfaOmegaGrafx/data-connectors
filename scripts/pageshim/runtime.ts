@@ -406,8 +406,16 @@ export function playwrightPageFacade(shim: ShimPage) {
 							)
 								return "disabled";
 							element.scrollIntoView({ block: "center", behavior: "instant" });
+							// Like Playwright, test the center of the part inside the
+							// viewport: a target wider or taller than the screen has
+							// its own center off screen, where nothing is hit.
 							const { x, y, width, height } = element.getBoundingClientRect();
-							const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+							const left = Math.max(x, 0);
+							const top = Math.max(y, 0);
+							const right = Math.min(x + width, window.innerWidth);
+							const bottom = Math.min(y + height, window.innerHeight);
+							if (right <= left || bottom <= top) return "obscured";
+							const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
 							if (!element.contains(hit)) return "obscured";
 							// A bridge retry may arrive in the page after its caller's deadline.
 							if (Date.now() >= pageDeadline) return "timeout";

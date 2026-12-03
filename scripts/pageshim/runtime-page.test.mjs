@@ -33,6 +33,7 @@ function fakeHost() {
 		["button#none-sized", [element("none-sized", { width: 0, height: 0 })]],
 		["button#invisible", [element("invisible", { visibility: "hidden" })]],
 		["button#collapsed", [element("collapsed", { visibility: "collapse" })]],
+		["button#wide", [element("wide", { width: 1000 })]],
 	]);
 	for (const list of elements.values())
 		for (const item of list) {
@@ -59,6 +60,7 @@ function fakeHost() {
 			querySelector: (selector) => elements.get(selector)?.[0] ?? null,
 		},
 		getComputedStyle: (item) => ({ visibility: item.visibility }),
+		window: { innerWidth: 400, innerHeight: 300 },
 	});
 	const respond = (status, text) => ({
 		ok: status >= 200 && status < 300, status, text,
@@ -166,6 +168,17 @@ test("locator().first().click() waits for an overlay to leave the target", async
 	await page.locator("button#go").first().click({ timeout: 2_000 });
 	assert.equal(waiting, false, "the click waited for the overlay to be removed");
 	assert.deepEqual(clicks, ["go-1"]);
+});
+
+test("locator().first().click() hit-tests the part of the target inside the viewport", async () => {
+	const { shim, clicks, context } = fakeHost();
+	const page = playwrightPageFacade(shim);
+	const target = context.document.querySelector("button#wide");
+	// The page reports nothing outside the 400x300 viewport, as a browser does.
+	context.document.elementFromPoint = (x, y) =>
+		x >= 10 && x <= 400 && y >= 20 && y <= 40 ? target : null;
+	await page.locator("button#wide").first().click({ timeout: 200 });
+	assert.deepEqual(clicks, ["wide"]);
 });
 
 test("locator().first().click() times out while an overlay blocks the target", async () => {
