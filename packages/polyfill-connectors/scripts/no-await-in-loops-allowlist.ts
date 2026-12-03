@@ -5159,7 +5159,7 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/whatsapp_web/review-fixes.test.ts",
-			line: 520,
+			line: 519,
 			column: 3,
 			category: "test_assertion_sequencing",
 			note: "test drives each run-level status (500, 429) in turn and asserts the run stops for a retry",
