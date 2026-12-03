@@ -235,6 +235,34 @@ test("parseLikesCsv and parseWatchLaterCsv map Video Id rows independently", () 
 	assert.notEqual(likes[0]?.id, watchLater[0]?.id);
 });
 
+test("parseSubscriptionsCsv keeps a multiline title in its original channel row", () => {
+	const records = parseSubscriptionsCsv(
+		"\uFEFFChannel Title,Channel Id\r\n" +
+			'"Synthetic\r\nchannel",UC_SYNTH_A\r\n' +
+			"Other channel,UC_SYNTH_B\r\n",
+	);
+	assert.deepEqual(
+		records.map(({ id, channel_title }) => [id, channel_title]),
+		[
+			["UC_SYNTH_A", "Synthetic\r\nchannel"],
+			["UC_SYNTH_B", "Other channel"],
+		],
+	);
+});
+
+test("parsePlaylistItemsCsv scopes video identity to its parent playlist", () => {
+	const csv = "Video Id\nvidSynth123\n";
+	const [first] = parsePlaylistItemsCsv(csv, "PL_SYNTH_A");
+	const [second] = parsePlaylistItemsCsv(csv, "PL_SYNTH_B");
+	assert.ok(first);
+	assert.ok(second);
+	assert.equal(first.video_id, second.video_id);
+	assert.equal(first.playlist_id, "PL_SYNTH_A");
+	assert.equal(second.playlist_id, "PL_SYNTH_B");
+	assert.notEqual(first.id, second.id);
+	assert.equal(parsePlaylistItemsCsv(csv, "PL_SYNTH_A")[0]?.id, first.id);
+});
+
 test("buildLikeRecordFromCsvRow and buildWatchLaterRecordFromCsvRow require a Video Id", () => {
 	const columns = columnsOf(["Something Else"]);
 	assert.equal(buildLikeRecordFromCsvRow(["x"], columns), null);
