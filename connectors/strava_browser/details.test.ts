@@ -74,6 +74,26 @@ test("reads an activity's exposed gear identifier and preserves absence", () => 
 	assert.equal(activityGearId({ athlete_gear_id: "bike-456" }), null);
 });
 
+test("prefers the primary gear id and falls back when it is unavailable", () => {
+	assert.equal(
+		activityGearId({ athlete_gear_id: "123", bike_id: "456" }),
+		"123",
+	);
+	assert.equal(
+		activityGearId({ athlete_gear_id: "invalid", bike_id: "456" }),
+		"456",
+	);
+});
+
+test("preserves an opaque decimal gear id exactly and omits blank names", () => {
+	const id = "12345678901234567890123";
+	const body = JSON.stringify([
+		{ id, display_name: "  Invented gear  " },
+		{ id: "456", display_name: "  " },
+	]);
+	assert.deepEqual(parseGearNames(body), new Map([[id, "Invented gear"]]));
+});
+
 test("maps only valid ids to displayed owner gear names", () => {
 	assert.deepEqual(
 		parseGearNames(fixture("gear-bikes-synthetic.json")),
