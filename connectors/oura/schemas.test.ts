@@ -201,6 +201,34 @@ test("readiness schema rejects a non-numeric contributor value (API map drift)",
 	);
 });
 
+test("readiness rejects a string summary score at the score field", () => {
+	const result = readinessSchema.safeParse({
+		...READINESS_RECORD,
+		score: "85",
+	});
+	assert.equal(result.success, false);
+	if (!result.success) {
+		assert.deepEqual(
+			result.error.issues.map((issue) => issue.path),
+			[["score"]],
+		);
+	}
+});
+
+test("activity rejects a null contributors container, not an unknown contributor value", () => {
+	const result = activitySchema.safeParse({
+		...ACTIVITY_RECORD,
+		contributors: null,
+	});
+	assert.equal(result.success, false);
+	if (!result.success) {
+		assert.deepEqual(
+			result.error.issues.map((issue) => issue.path),
+			[["contributors"]],
+		);
+	}
+});
+
 test("validateRecord routes by stream and passes unknown streams through", () => {
 	assert.equal(validateRecord("sleep", SLEEP_RECORD).ok, true);
 	assert.equal(validateRecord("readiness", READINESS_RECORD).ok, true);
