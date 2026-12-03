@@ -373,6 +373,22 @@ describe("payment_country is null when subscription_details is unreadable", {
 	});
 });
 
+test("usage parser preserves a reported zero in a legacy window", () => {
+	const records = buildUsageLimitRecords({
+		five_hour: { utilization: 0, resets_at: "2026-01-01T12:00:00Z" },
+		seven_day: null,
+	});
+	assert.deepEqual(records?.map(({ id, percent_used, resets_at }) =>
+		[id, percent_used, resets_at]), [["session", 0, "2026-01-01T12:00:00Z"]]);
+});
+
+test("usage parser does not replace an explicit empty current list with legacy windows", () => {
+	assert.deepEqual(buildUsageLimitRecords({
+		limits: [],
+		five_hour: { utilization: 8, resets_at: "2026-01-01T12:00:00Z" },
+	}), []);
+});
+
 test("usage_limits emits one record per reported limit", async () => {
 	const h = harness([], { streams: ["usage_limits"] });
 	await collectAnthropicLive(h.ctx);
