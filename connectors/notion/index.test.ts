@@ -47,6 +47,7 @@ test("Notion full-scan coverage records the enumerated boundary, including empty
 	assert.deepEqual(buildFullScanCoverageMessage("pages", 0), {
 		type: "DETAIL_COVERAGE",
 		reference_only: true,
+		whole_stream: true,
 		stream: "pages",
 		state_stream: "pages",
 		required_keys: [],
@@ -57,6 +58,7 @@ test("Notion full-scan coverage records the enumerated boundary, including empty
 	assert.deepEqual(buildFullScanCoverageMessage("databases", 162), {
 		type: "DETAIL_COVERAGE",
 		reference_only: true,
+		whole_stream: true,
 		stream: "databases",
 		state_stream: "databases",
 		required_keys: [],

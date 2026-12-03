@@ -26,6 +26,22 @@ export interface ListEndRequest {
 	readonly sessionPresent?: boolean;
 	/** Latest completed history-list response observed during this traversal. */
 	readonly latestHistoryResponse?: HistoryResponseEvidence | null;
+	/**
+	 * The `list` id of the playlist the caller opened (`LL` for liked videos).
+	 * When set, a page showing another playlist is blocked and cannot prove
+	 * the list empty or ended.
+	 */
+	readonly expectedListId?: string | undefined;
+}
+
+/**
+ * The `list` id a playlist read opened, failing closed when the URL has
+ * none: without it the end checks cannot tell one playlist from another.
+ */
+export function requirePlaylistListId(url: string): string {
+	const listId = new URL(url).searchParams.get("list");
+	if (!listId) throw new Error("youtube_playlist_url_missing_list");
+	return listId;
 }
 
 export interface HistoryResponseEvidence {
@@ -334,15 +350,20 @@ const PAGE_DATA_HELPERS = String.raw`
 		try { return new URL(window.location.href); } catch { return null; }
 	};
 	const onPlaylistIndexPage = () => targetLocation()?.pathname === "/feed/playlists";
-	const onPlaylistPage = () => {
-		const url = targetLocation();
-		return url?.pathname === "/playlist" && Boolean(url.searchParams.get("list"));
+	// Set by readListEnd when the caller knows which playlist it opened. A page
+	// showing any other playlist is not that list's evidence.
+	let expectedListId = null;
+	const onExpectedPlaylist = (url) => {
+		const list = url?.searchParams.get("list");
+		return url?.pathname === "/playlist" && Boolean(list) &&
+			(expectedListId === null || list === expectedListId);
 	};
+	const onPlaylistPage = () => onExpectedPlaylist(targetLocation());
 	const onSubscriptionsPage = () => targetLocation()?.pathname === "/feed/channels";
 	const onTargetRoute = (kind) => {
 		const url = targetLocation();
 		if (kind === "history") return url?.pathname === "/feed/history";
-		if (kind === "playlist") return url?.pathname === "/playlist" && Boolean(url.searchParams.get("list"));
+		if (kind === "playlist") return onExpectedPlaylist(url);
 		if (kind === "playlist-index") return onPlaylistIndexPage();
 		if (kind === "subscriptions") return onSubscriptionsPage();
 		return false;
@@ -562,6 +583,9 @@ const LIST_END_FUNCTION = `(request) => {
 	${PAGE_DATA_HELPERS}
 	const kind = typeof request === "string" ? request : request.kind;
 	const sessionPresent = typeof request === "string" ? true : request.sessionPresent !== false;
+	if (typeof request !== "string" && typeof request.expectedListId === "string") {
+		expectedListId = request.expectedListId;
+	}
 	const facts = pageDataFacts(kind === "playlist-index");
 	const historyFacts = kind === "history" ? historyDataFacts() : [];
 	let declaredTotal = null;

@@ -36,7 +36,7 @@ import {
 	type ListKind,
 	type ListEndRequest,
 	type HistoryResponseEvidence,
-	readListEnd,
+	readListEnd, requirePlaylistListId,
 	readPageReadiness,
 } from "./page-evidence.ts";
 import { validateRecord } from "./schemas.ts";
@@ -676,7 +676,7 @@ async function emitVerifiedEmptyState(
 			evidence: "youtube_page_data_empty",
 		},
 	});
-	if (stream === "playlist_items")
+	if (stream === "playlist_items" || stream === "likes")
 		await ctx.emit(buildFullScanCoverageMessage(stream, 0));
 }
 
@@ -1384,6 +1384,8 @@ async function readVideoList(
 	progress: PlaylistReadProgress,
 	capture?: BrowserCollectContext["capture"],
 ): Promise<VideoReadResult> {
+	// End and empty evidence count only from the playlist this read opened.
+	const expectedListId = requirePlaylistListId(url);
 	await page.goto(url, { waitUntil: "domcontentloaded" });
 	await page.waitForTimeout(PAGE_HYDRATION_WAIT_MS);
 	const state = await waitForContent(
@@ -1400,6 +1402,7 @@ async function readVideoList(
 		const end = await page.evaluate(readListEndInBrowser, {
 			kind: "playlist" as const,
 			sessionPresent: await page.evaluate(hasYoutubeSessionOnCurrentPage),
+			expectedListId,
 		});
 		const evidence = exhaustionEvidence(end, 0, false);
 		return {
@@ -1450,6 +1453,7 @@ async function readVideoList(
 	const pageEnd = await page.evaluate(readListEndInBrowser, {
 		kind: "playlist" as const,
 		sessionPresent: await page.evaluate(hasYoutubeSessionOnCurrentPage),
+		expectedListId,
 	});
 	await capture?.captureDom(
 		page,

@@ -9,7 +9,7 @@
 import { collect } from "../../../connectors/github_browser/index.ts";
 import { probeGitHubBrowserSession } from "../../../connectors/github_browser/probe.ts";
 import { validateRecord } from "../../../connectors/github_browser/schemas.ts";
-import { runOnPageShim, type ShimPage } from "../runtime.ts";
+import { definePageShimEntry } from "../runtime.ts";
 
 // Defined by build.mjs from connectors/github_browser/manifest.json.
 declare const PAGESHIM_CONNECTOR_VERSION: string;
@@ -29,38 +29,33 @@ const length = (scope: unknown, key: string): number => {
 	return Array.isArray(value) ? value.length : 0;
 };
 
-(globalThis as Record<string, unknown>).__pageshimMain = (
-	page: ShimPage,
-	initialState: Record<string, unknown>,
-	supportsState: boolean,
-) =>
-	runOnPageShim(page, {
-		platform: "github",
-		scopes: PAGESHIM_CONNECTOR_STREAMS.map((s) => `github.${s}`),
-		version: PAGESHIM_CONNECTOR_VERSION,
-		loginUrl: "https://github.com/login",
-		loginMessage: "Sign in to GitHub, then return here.",
-		validateRecord,
-		probe: (pw) => probeGitHubBrowserSession(pw as never),
-		collect: (ctx) => collect(ctx as never),
-		toScope: (_stream, records) => ({ records }),
-		// Same shape as the legacy script: details is an object of counts.
-		summarize: (scopes) => {
-			const repositories = length(
-				scopes["github.repositories"],
-				"repositories",
-			);
-			const starred = length(scopes["github.starred"], "starred");
-			const events = length(scopes["github.events"], "events");
-			const contributions = Number(
-				snapshot(scopes["github.contributions"])
-					?.totalContributionsLastYear ?? 0,
-			);
-			const count = repositories + starred + events;
-			return {
-				count,
-				label: count === 1 ? "item" : "items",
-				details: { repositories, starred, events, contributions },
-			};
-		},
-	}, initialState, supportsState);
+definePageShimEntry(() => ({
+	platform: "github",
+	scopes: PAGESHIM_CONNECTOR_STREAMS.map((s) => `github.${s}`),
+	version: PAGESHIM_CONNECTOR_VERSION,
+	loginUrl: "https://github.com/login",
+	loginMessage: "Sign in to GitHub, then return here.",
+	validateRecord,
+	probe: (pw) => probeGitHubBrowserSession(pw as never),
+	collect: (ctx) => collect(ctx as never),
+	toScope: (_stream, records) => ({ records }),
+	// Same shape as the legacy script: details is an object of counts.
+	summarize: (scopes) => {
+		const repositories = length(
+			scopes["github.repositories"],
+			"repositories",
+		);
+		const starred = length(scopes["github.starred"], "starred");
+		const events = length(scopes["github.events"], "events");
+		const contributions = Number(
+			snapshot(scopes["github.contributions"])
+				?.totalContributionsLastYear ?? 0,
+		);
+		const count = repositories + starred + events;
+		return {
+			count,
+			label: count === 1 ? "item" : "items",
+			details: { repositories, starred, events, contributions },
+		};
+	},
+}));

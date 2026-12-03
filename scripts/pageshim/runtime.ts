@@ -18,8 +18,15 @@
 import {
 	consentTimeFieldResolver,
 	makeEmitRecord,
+	type StreamScope,
 	withholdsBoundedProgress,
 } from "../../packages/polyfill-connectors/src/connector-runtime.ts";
+import {
+	isBoundedStreamScope,
+	normalizeRequestedScopes,
+	StreamCoverageObserver,
+	type WholeStreamEvidence,
+} from "../../packages/polyfill-connectors/src/stream-coverage.ts";
 import { timeRangeUnsupportedReason } from "../../packages/polyfill-connectors/src/time-range.ts";
 import {
 	CollectionOutcome,
@@ -442,11 +449,76 @@ function resolveRequestedScopes(
 	return deduped;
 }
 
-export async function runOnPageShim(
+/** Give the runtime and the collector one snapshot of the optional host metadata. */
+function withScopeEntriesSnapshot(page: ShimPage): ShimPage {
+	let snapshot: { value: unknown } | undefined;
+	return new Proxy(page, {
+		get(target, property, receiver) {
+			if (property !== "requestedScopeEntries") return Reflect.get(target, property, receiver);
+			return () => {
+				if (snapshot) return snapshot.value;
+				let read: unknown;
+				try {
+					read = Reflect.get(target, property, receiver);
+				} catch {
+					// Older hosts reject access to bridge members they do not offer.
+					read = undefined;
+				}
+				snapshot = { value: typeof read === "function" ? read.call(target) : undefined };
+				return snapshot.value;
+			};
+		},
+	});
+}
+
+function readHostScopeEntries(page: ShimPage, selected: string[]): Map<string, StreamScope> {
+	const entries = (page as ShimPage & { requestedScopeEntries?: () => unknown }).requestedScopeEntries?.();
+	if (entries === undefined) return new Map();
+	if (!Array.isArray(entries)) throw new Error("invalid requested scope metadata");
+	return normalizeRequestedScopes(
+		entries.map(entry => typeof entry === "string" ? { name: entry } : entry),
+		new Set(selected),
+	);
+}
+
+/** What the host hands a run: the checkpoints an earlier run saved, and
+ * whether it saves the ones this run sends. */
+type HostState = {
+	initialState: Record<string, unknown>;
+	supportsState: boolean;
+};
+
+/**
+ * The one way an entry runs on the PageShim host. The build's footer calls
+ * `__pageshimMain(page, initialState, supportsState)`; this passes the host's
+ * saved state into the run, so an entry supplies only its connector config.
+ * `makeConnector` receives the page for configs that read from it.
+ */
+export function definePageShimEntry(
+	makeConnector: (page: ShimPage) => PageshimConnector,
+): void {
+	(globalThis as Record<string, unknown>).__pageshimMain = (
+		page: ShimPage,
+		initialState: unknown,
+		supportsState: unknown,
+	) => {
+		const host = withScopeEntriesSnapshot(page);
+		return runOnPageShim(host, makeConnector(host), {
+			initialState:
+				initialState !== null &&
+				typeof initialState === "object" &&
+				!Array.isArray(initialState)
+					? (initialState as Record<string, unknown>)
+					: {},
+			supportsState: supportsState === true,
+		});
+	};
+}
+
+async function runOnPageShim(
 	pageShim: ShimPage,
 	connector: PageshimConnector,
-	initialState: Record<string, unknown> = {},
-	supportsState = false,
+	{ initialState, supportsState }: HostState,
 ): Promise<void> {
 	let observeBridgeCall:
 		| ((
@@ -475,7 +547,7 @@ export async function runOnPageShim(
 			.filter((scope) => scope.startsWith(prefix))
 			.map((scope) => [scope.slice(prefix.length), scope]),
 	);
-	const requested = new Map(
+	const requested = new Map<string, StreamScope>(
 		requestedScopes
 			.filter((s) => s.startsWith(prefix))
 			.map((s) => [
@@ -485,6 +557,15 @@ export async function runOnPageShim(
 				},
 			]),
 	);
+	const hostBounded = new Set<string>();
+	if (!initError) {
+		try {
+			for (const scope of readHostScopeEntries(pageShim, requestedScopes).values())
+				if (isBoundedStreamScope(scope)) hostBounded.add(scope.name.slice(prefix.length));
+		} catch (error) {
+			initError = error;
+		}
+	}
 	if (!initError && connector.prepareRequested) {
 		try {
 			connector.prepareRequested(requested);
@@ -496,6 +577,7 @@ export async function runOnPageShim(
 	const state: Record<string, unknown> = {};
 	for (const [stream, scope] of scopeByStream)
 		if (Object.hasOwn(initialState, scope)) state[stream] = initialState[scope];
+	const coverage = new StreamCoverageObserver(requested, false, hostBounded);
 	const outcome = new CollectionOutcome(prefix, requested.keys());
 	const streamedStreams = new Set<string>();
 	// A thin host accepts streamed results only (mobile-host-v1 amendment A6).
@@ -806,6 +888,7 @@ export async function runOnPageShim(
 		unit >= 0xd800 && unit <= 0xdbff;
 	const emitMessage = async (msg: Msg): Promise<void> => {
 		if (streamFailure) throw streamFailure;
+		coverage.observe(msg);
 		switch (msg.type) {
 			case "RECORD": {
 				const stream = String(msg.stream);
@@ -983,8 +1066,7 @@ export async function runOnPageShim(
 		for (const [stream, scope] of requested) {
 			const unsupported = timeRangeUnsupportedReason(
 				stream,
-				(scope as { time_range?: { since?: string; until?: string } })
-					.time_range,
+				scope.time_range,
 				timeRangeFieldFor(stream),
 			);
 			if (unsupported !== null)
@@ -995,21 +1077,31 @@ export async function runOnPageShim(
 					message: unsupported,
 				});
 		}
-		const finalized = outcome.finalize(
-			new Set(
-				[...requested]
-					.filter(
-						([, scope]) =>
-							(scope as { time_range?: unknown }).time_range !== undefined,
-					)
-					.map(([stream]) => stream),
-			),
-			emitRecord.withheldAtOrAfterUntil,
-		);
+		const withheld = emitRecord.withheldAtOrAfterUntil;
+		const { covered, wholeStreamEvidence: evidence } = coverage.finish(withheld);
+		const boundedStreams = new Set(hostBounded);
+		for (const [stream, scope] of requested)
+			if (isBoundedStreamScope(scope)) boundedStreams.add(stream);
+		const finalized = outcome.finalize(boundedStreams, withheld);
 		const errors = finalized.errors;
 		const outcomesByStream = new Map(
 			finalized.streams.map((stream) => [stream.stream, stream]),
 		);
+		const wholeStreamEvidence: Record<string, WholeStreamEvidence> =
+			Object.fromEntries(Object.entries(evidence).map(
+				([stream, proof]) => [`${prefix}${stream}`, proof],
+			));
+		const sendDone = (
+			scopeCount: number,
+			exportSummary: unknown,
+		): Promise<void> =>
+			sendStreamMessage("result:done", {
+				scopeCount,
+				exportSummary,
+				errors,
+				covered,
+				wholeStreamEvidence,
+			});
 		const completionStatus = (summary: { count: number; label: string }) =>
 			`${finalized.partial ? "Partial:" : "Complete!"} ${summary.count} ${summary.label}`;
 		const flushCheckpoints = async (): Promise<void> => {
@@ -1032,8 +1124,10 @@ export async function runOnPageShim(
 				// host can tell "collected, none" from "not collected". A
 				// windowed stream is not: no rows in the window says nothing
 				// about older ones.
+				const final = outcomesByStream.get(stream);
 				const confirmedEmpty =
-					outcomesByStream.get(stream)?.confirmedEmptyInventory === true &&
+					(final?.confirmedEmptyInventory === true ||
+						Object.hasOwn(evidence, stream)) &&
 					!streamedStreams.has(stream);
 				if (buffered.length === 0 && !confirmedEmpty) continue;
 				await beginStreamScope(stream);
@@ -1043,11 +1137,7 @@ export async function runOnPageShim(
 			if (streamedScopeCount > 0) {
 				await flushCheckpoints();
 				const exportSummary = streamConfig.summarizeCounts(streamCounts);
-				await sendStreamMessage("result:done", {
-					scopeCount: streamedScopeCount,
-					exportSummary,
-					errors,
-				});
+				await sendDone(streamedScopeCount, exportSummary);
 				await shim.setData("status", completionStatus(exportSummary));
 				return;
 			}
@@ -1060,6 +1150,9 @@ export async function runOnPageShim(
 		// bounds and deferred/partial errors still describe its coverage.
 		for (const stream of finalized.streams) {
 			if (connector.emptyScopeFromCheckpoint && stream.emptyFromCheckpoint)
+				scopes[stream.scope] ??= connector.toScope(stream.stream, []);
+			// A host clears a stream on whole-stream evidence only for a scope it received.
+			if (streamingHost && Object.hasOwn(evidence, stream.stream))
 				scopes[stream.scope] ??= connector.toScope(stream.stream, []);
 		}
 		// An omitted scope still carries its incomplete outcome on thin hosts.
@@ -1090,11 +1183,7 @@ export async function runOnPageShim(
 			}
 			await flushCheckpoints();
 			const exportSummary = connector.summarize(scopes);
-			await sendStreamMessage("result:done", {
-				scopeCount: scopeEntries.length,
-				exportSummary,
-				errors,
-			});
+			await sendDone(scopeEntries.length, exportSummary);
 			await shim.setData("status", completionStatus(exportSummary));
 			return;
 		}

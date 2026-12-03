@@ -5,7 +5,7 @@ import { ensureOuraApiAccess, OURA_LOGIN_URL, probeOuraCachedApiAccess, probeOur
 import { collectOuraBrowser } from "../../../connectors/oura_browser/index.ts";
 import { validateRecord } from "../../../connectors/oura_browser/schemas.ts";
 import { applyRequestedScopeEntries } from "../requested-scope-entries.ts";
-import { runOnPageShim, type ShimPage } from "../runtime.ts";
+import { definePageShimEntry, type ShimPage } from "../runtime.ts";
 import type { Page } from "playwright";
 
 declare const PAGESHIM_CONNECTOR_VERSION: string;
@@ -46,11 +46,7 @@ function withOuraTokenPost(page: ShimPage, pw: Page): Page {
 	});
 }
 
-(globalThis as Record<string, unknown>).__pageshimMain = (
-	page: ShimPage,
-	initialState: Record<string, unknown>,
-	supportsState: boolean,
-) => runOnPageShim(page, {
+definePageShimEntry((page) => ({
 	platform: "oura",
 	scopes: streams.map((stream) => `oura.${stream}`),
 	version: PAGESHIM_CONNECTOR_VERSION,
@@ -83,4 +79,4 @@ function withOuraTokenPost(page: ShimPage, pw: Page): Page {
 		const count = Object.values(counts).reduce((sum, value) => sum + value, 0);
 		return { count, label: count === 1 ? "record" : "records", details: counts };
 	},
-}, initialState, supportsState);
+}));

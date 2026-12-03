@@ -315,6 +315,7 @@ test("an empty reminders.list is a proven-empty enumeration, not a partial run",
 	assert.deepEqual(coverage, {
 		type: "DETAIL_COVERAGE",
 		reference_only: true,
+		whole_stream: true,
 		stream: "reminders",
 		state_stream: "reminders",
 		required_keys: [],
