@@ -1018,3 +1018,16 @@ test("manifest: no stream claims incremental reads, messages are mutable, groups
 	assert.equal(byName.get("messages")?.semantics, "mutable_state");
 	assert.equal(byName.get("groups")?.consent_time_field, undefined);
 });
+
+test("timestamps preserve UTC milliseconds and do not coerce strings", () => {
+	assert.equal(secondsToIso(1_704_067_200.125), "2024-01-01T00:00:00.125Z");
+	assert.equal(secondsToIso("1704067200.125"), null);
+	assert.equal(secondsToIso(Number.POSITIVE_INFINITY), null);
+});
+
+test("timestamps accept the inclusive source range and reject adjacent seconds", () => {
+	assert.equal(secondsToIso(946_684_800), "2000-01-01T00:00:00.000Z");
+	assert.equal(secondsToIso(7_258_118_400), "2200-01-01T00:00:00.000Z");
+	assert.equal(secondsToIso(946_684_799), null);
+	assert.equal(secondsToIso(7_258_118_401), null);
+});
