@@ -774,6 +774,34 @@ test("buildFolderRecord: null when recordName is absent", async () => {
 	);
 });
 
+test("readFolderRecord retains the ID but withholds a present non-text title", () => {
+	const got = readFolderRecord({
+		recordType: "Folder",
+		recordName: "synthetic-folder",
+		fields: { TitleEncrypted: { value: 17 } },
+	});
+	assert.deepEqual(got.record, { id: "synthetic-folder", name: null });
+	assert.deepEqual(got.unavailableFields.map(({ field, reason }) => [field, reason]), [
+		["name", "expected_base64_text"],
+	]);
+});
+
+test("readNoteRecord honors an explicitly empty direct folder instead of the legacy list", async () => {
+	const got = await readNoteRecord({
+		recordType: "Note",
+		recordName: "synthetic-note",
+		fields: {
+			TitleEncrypted: { value: null },
+			TextDataEncrypted: { value: "" },
+			Folder: { value: null },
+			Folders: { value: [{ recordName: "synthetic-legacy-folder" }] },
+		},
+	}, new Map([["synthetic-legacy-folder", "Synthetic Folder"]]));
+	assert.equal(got.record?.folder_id, null);
+	assert.equal(got.record?.folder_name, null);
+	assert.equal(got.unavailableFields.some(({ field }) => field.startsWith("folder_")), false);
+});
+
 test("readFolderRecord: absent and explicit empty titles fall back to recordName", async () => {
 	const absent = readFolderRecord({
 		recordName: "folder-no-title",
