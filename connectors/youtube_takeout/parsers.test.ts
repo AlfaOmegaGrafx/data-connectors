@@ -226,6 +226,22 @@ test("buildPlaylistItemRecordFromCsvRow requires a Video Id", () => {
 	);
 });
 
+test("playlist import drops blank Video Id rows without losing the next valid row", () => {
+	const input = "Video Id,Title\n   ,Unusable\nsample123,Retained\n";
+	const records = parsePlaylistItemsCsv(input, "PL-SYNTHETIC");
+	assert.deepEqual(
+		records.map((record) => record.video_id),
+		["sample123"],
+	);
+	assert.equal(records[0]?.playlist_id, "PL-SYNTHETIC");
+});
+
+test("likes and Watch Later do not manufacture records without a Video Id column", () => {
+	const input = "Title,Creation Time\nInvented item,2026-01-01\n";
+	assert.deepEqual(parseLikesCsv(input), []);
+	assert.deepEqual(parseWatchLaterCsv(input), []);
+});
+
 test("parseLikesCsv and parseWatchLaterCsv map Video Id rows independently", () => {
 	const text = "Video Id\nvidA\nvidB\n";
 	const likes = parseLikesCsv(text);
