@@ -309,6 +309,26 @@ export function playwrightPageFacade(shim: ShimPage) {
 				? `(${fn.toString()})(${arg === undefined ? "" : JSON.stringify(arg)})`
 				: String(fn),
 		);
+	const hostRequest = async (
+		url: string,
+		method: "GET" | "POST",
+		headers?: Record<string, string>,
+		body?: string,
+	) => {
+		const r = await shim.httpFetch(url, {
+			method,
+			...(headers ? { headers } : {}),
+			...(body !== undefined ? { body } : {}),
+		});
+		return {
+			ok: () => r.ok,
+			status: () => r.status,
+			text: async () => r.text,
+			json: async () => r.json,
+			headers: () => r.headers,
+			dispose: async () => {},
+		};
+	};
 	const facade = {
 		goto: async (url: string, _opts?: unknown) => {
 			await shim.goto(url);
@@ -325,7 +345,11 @@ export function playwrightPageFacade(shim: ShimPage) {
 			const timeout = opts?.timeout ?? 30_000;
 			const started = Date.now();
 			for (;;) {
-				if (await evaluate(fn, arg)) return { dispose: async () => {} };
+				// The handle holds the value this read saw; jsonValue() does
+				// not read the page again, so it cannot see a later value.
+				const value = await evaluate(fn, arg);
+				if (value)
+					return { jsonValue: async () => value, dispose: async () => {} };
 				if (Date.now() - started >= timeout)
 					throw new Error(`waitForFunction timed out after ${timeout}ms`);
 				await shim.sleep(
@@ -333,24 +357,91 @@ export function playwrightPageFacade(shim: ShimPage) {
 				);
 			}
 		},
+		// A timer in the runner, not a bridge call: the bridge-call timeout
+		// does not bound it.
+		waitForTimeout: (ms: number) =>
+			new Promise<void>((resolve) => setTimeout(resolve, ms)),
+		// The phone has no input events (`page_input`), so a click is a
+		// script click on the first match. Like Playwright's actionability
+		// check, it waits until the target is attached, visible, enabled and
+		// reachable, and fails with the reason if the target never gets there.
+		locator: (selector: string) => ({
+			count: async () =>
+				(await evaluate(
+					(s: string) => document.querySelectorAll(s).length,
+					selector,
+				)) as number,
+			first: () => ({
+				click: async (opts?: { timeout?: number }) => {
+					for (const key of Object.keys(opts ?? {}))
+						if (key !== "timeout")
+							throw new Error(`locator_click_unsupported_option: ${key}`);
+					const timeout = opts?.timeout ?? 30_000;
+					// Playwright reads 0 as "no limit"; a run must not wait
+					// without one.
+					if (
+						typeof timeout !== "number" ||
+						!Number.isFinite(timeout) ||
+						timeout <= 0
+					)
+						throw new Error(
+							`locator_click_invalid_timeout: ${String(timeout)}`,
+						);
+					const deadline = performance.now() + timeout;
+					const pageDeadline = Date.now() + timeout;
+					for (;;) {
+						const outcome = (await evaluate(({ selector, pageDeadline }: { selector: string; pageDeadline: number }) => {
+							const element = document.querySelector<HTMLElement>(selector);
+							if (!element) return "missing";
+							const box = element.getBoundingClientRect();
+							if (
+								box.width === 0 ||
+								box.height === 0 ||
+								getComputedStyle(element).visibility !== "visible"
+							)
+								return "hidden";
+							if (
+								element.matches(":disabled") ||
+								element.closest('[aria-disabled="true"]')
+							)
+								return "disabled";
+							element.scrollIntoView({ block: "center", behavior: "instant" });
+							const { x, y, width, height } = element.getBoundingClientRect();
+							const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+							if (!element.contains(hit)) return "obscured";
+							// A bridge retry may arrive in the page after its caller's deadline.
+							if (Date.now() >= pageDeadline) return "timeout";
+							element.click();
+							return "clicked";
+						}, { selector, pageDeadline })) as string;
+						if (outcome === "clicked") return;
+						if (outcome === "timeout")
+							throw new Error(`locator_click_target_timeout: ${selector}`);
+						// No new check starts at or after the deadline, so a
+						// target that becomes clickable late is not clicked.
+						const remaining = deadline - performance.now();
+						if (remaining > 0) await shim.sleep(Math.min(100, remaining));
+						if (performance.now() >= deadline)
+							throw new Error(`locator_click_target_${outcome}: ${selector}`);
+					}
+				},
+			}),
+		}),
 		context: () => ({
+			// GET and POST are one host request; the host applies the same
+			// origin rules to both.
 			request: {
-				get: async (
+				get: (url: string, opts?: { headers?: Record<string, string> }) =>
+					hostRequest(url, "GET", opts?.headers),
+				post: async (
 					url: string,
-					opts?: { headers?: Record<string, string> },
+					opts?: { data?: unknown; headers?: Record<string, string> },
 				) => {
-					const r = await shim.httpFetch(url, {
-						method: "GET",
-						...(opts?.headers ? { headers: opts.headers } : {}),
-					});
-					return {
-						ok: () => r.ok,
-						status: () => r.status,
-						text: async () => r.text,
-						json: async () => r.json,
-						headers: () => r.headers,
-						dispose: async () => {},
-					};
+					if (opts?.data !== undefined && typeof opts.data !== "string")
+						throw new Error(
+							"request.post on PageShim sends string data only",
+						);
+					return hostRequest(url, "POST", opts?.headers, opts?.data);
 				},
 			},
 		}),
