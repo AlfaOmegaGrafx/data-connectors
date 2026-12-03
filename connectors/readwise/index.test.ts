@@ -23,6 +23,46 @@ test("Readwise text encoding distinguishes a literal escape from a rewritten cod
 	);
 });
 
+const SYNTHETIC_BOOK_METADATA = {
+	text_encoding: "pdpp-safe-escape-v1",
+	id: "14",
+	title: "Example",
+	author: null,
+	category: null,
+	source: null,
+	cover_image_url: null,
+	source_url: null,
+	readwise_url: null,
+	document_note: null,
+	summary: null,
+	asin: null,
+	tags: [],
+	is_deleted: false,
+};
+
+test("book schema rejects a nonnumeric metadata id", () => {
+	assert.equal(
+		validateRecord("books", { ...SYNTHETIC_BOOK_METADATA, id: "example" }).ok,
+		false,
+	);
+	assert.equal(validateRecord("books", SYNTHETIC_BOOK_METADATA).ok, true);
+});
+
+test("book schema requires an explicit boolean deletion marker", () => {
+	assert.equal(
+		validateRecord("books", {
+			...SYNTHETIC_BOOK_METADATA,
+			is_deleted: undefined,
+		}).ok,
+		false,
+	);
+	assert.equal(
+		validateRecord("books", { ...SYNTHETIC_BOOK_METADATA, is_deleted: false })
+			.ok,
+		true,
+	);
+});
+
 function fixtureContext(state: Record<string, unknown> = {}) {
 	const recording = makeRecordingEmit(validateRecord);
 	return {
