@@ -308,6 +308,32 @@ test("heart rate samples: exercises in start order; a long session is thinned ev
 	assert.ok(JSON.stringify(record).length < 200_000);
 });
 
+test("heart rate detail rejects a noncanonical exercise identifier", () => {
+	const result = heartRateSamples(
+		{
+			id: 123,
+			samples: {
+				"01": { HEART_RATE: { samples: { interval: "PT1S", values: [100] } } },
+			},
+		},
+		123,
+	);
+	assert.equal(result, "unreadable");
+});
+
+test("heart rate detail reports an interval beyond the supported hour as unreadable", () => {
+	const result = heartRateSamples(
+		{
+			id: 123,
+			samples: {
+				"1": { HEART_RATE: { samples: { interval: "PT1H1S", values: [100] } } },
+			},
+		},
+		123,
+	);
+	assert.equal(result, "unreadable");
+});
+
 test("training session: a manual entry's zero heart rate and empty device read as null", () => {
 	const data = fixtureData();
 	const row = parseTrainingRow(data.training[1]);
