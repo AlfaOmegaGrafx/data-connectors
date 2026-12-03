@@ -32,6 +32,29 @@ function assertValid(stream: string, record: unknown): void {
 	assert.equal(parsed.ok, true, JSON.stringify(parsed));
 }
 
+test("an empty search page still requires an exact nonnegative total", () => {
+	for (const total_results of [undefined, "0", -1, 0.5]) {
+		assert.deepEqual(
+			parseSearchPage({ messages: [], total_results }, SEARCHED),
+			{ ok: false },
+		);
+	}
+});
+
+test("an explicitly empty search page has no unreadable positions", () => {
+	assert.deepEqual(
+		parseSearchPage({ messages: [], total_results: 0 }, SEARCHED),
+		{
+			ok: true,
+			groups: 0,
+			hits: [],
+			total: 0,
+			unreadable: 0,
+			unreadablePositions: [],
+		},
+	);
+});
+
 test("a snowflake is a decimal id, compared as a number and dated by its bits", () => {
 	assert.equal(snowflake(OWNER), OWNER);
 	assert.equal(snowflake(552_071_489_126_400), null);
