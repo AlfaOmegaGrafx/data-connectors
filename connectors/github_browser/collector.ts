@@ -17,6 +17,7 @@ import {
 } from "./page-evidence.ts";
 import {
 	buildContributionSnapshot,
+	type ContributionWindowEnd,
 	inspectInventoryPage,
 	parseContributionHtml,
 	parseLegacyEventPageItem,
@@ -26,7 +27,7 @@ import {
 	parseRepositoriesPage,
 	parseStarredPage,
 } from "./parsers.ts";
-import { createRateLimitPacer, githubHttpStatus } from "./rate-limit.ts";
+import { createRateLimitPacer, githubHttpStatus, isRateLimitRefusal } from "./rate-limit.ts";
 import { validateEntity, validateRecord } from "./schemas.ts";
 import type { BrowserServices, LegacyContributionDay } from "./types.ts";
 
@@ -41,6 +42,8 @@ export interface BrowserCollectionPort {
 	emit(message: EmittedMessage): Promise<void>;
 	emitRecord(stream: string, record: RecordData): Promise<void>;
 	progress(message: string): Promise<void>;
+	/** The run's one clock reading (`ctx.emittedAt`), for every record and checkpoint time. */
+	emittedAt?: string;
 	requested: ReadonlySet<string>;
 	state: Record<string, unknown>;
 }
@@ -69,6 +72,12 @@ interface HistoryTypeResult extends CoverageCounts {
 	capped: boolean;
 }
 
+// The browser lane reads these, in this order, through the run's page.
+const BROWSER_LANE_STREAMS = ["profile", "repositories", "starred", "contributions"] as const;
+// The order streams publish in. It is the sequential order (browser lane, then
+// events, then history), so both lane layouts emit the same message order.
+const PUBLICATION_ORDER = [...BROWSER_LANE_STREAMS, "events", "history"] as const;
+
 export async function collectGitHubBrowser(
 	context: BrowserCollectionPort,
 	services: BrowserServices,
@@ -78,10 +87,18 @@ export async function collectGitHubBrowser(
 		catch (error) {
 			if (error instanceof CollectionError) throw error;
 			const status = githubHttpStatus(error);
-			throw new CollectionError({ ...counts, origin: "source", cause: "source_request_failed",
+			// A refusal the pacer could not wait out is reported as the rate limit it is.
+			throw new CollectionError({ ...counts, origin: "source",
+				cause: isRateLimitRefusal(error) ? "http_rate_limited" : "source_request_failed",
 				...(status === undefined ? {} : { status }) });
 		}
 	};
+	// Record and checkpoint times use one reading per run, never a fresh clock
+	// read: replay feeds recorded clock values in read order, and the number of
+	// pacing reads (and their order across concurrent lanes) varies by run. The
+	// runtime always supplies emittedAt; without it the clock is read once, on first use.
+	let fallbackRunAt: string | undefined;
+	const runAt = (): string => context.emittedAt ?? (fallbackRunAt ??= services.now().toISOString());
 	// Every API call is paced from GitHub's own rate-limit headers.
 	const pacer = createRateLimitPacer({ now: () => services.now(), sleep: (ms) => services.sleep(ms) });
 	const fetchJson = async (url: string, counts: CoverageCounts = { considered: 0, covered: 0 }) => {
@@ -117,7 +134,7 @@ export async function collectGitHubBrowser(
 		const rows = pending.get(stream) ?? [];
 		if (rows.length === 0 && !allowEmpty) return false;
 		let data: RecordData;
-		const fetchedAt = services.now().toISOString();
+		const fetchedAt = runAt();
 		if (stream === "profile") data = { ...rows[0], id: snapshotId(stream) };
 		else if (stream === "repositories" || stream === "starred")
 			data = { id: snapshotId(stream), [stream]: rows.map(({ id: _id, ...row }) => row) };
@@ -145,26 +162,50 @@ export async function collectGitHubBrowser(
 		flushed.set(stream, true);
 		return true;
 	};
-	const complete = async (
+	// Streams publish (record, checkpoint, then coverage or failure) in this
+	// fixed order, also when their lanes run side by side: the events and
+	// history lanes finish their reads in whatever order GitHub answers, then
+	// wait their turn. Without it the order of the streams' terminal messages
+	// varied from run to run, so a replay could not match the recording.
+	const publicationOrder = PUBLICATION_ORDER.filter((stream) => wants.has(stream));
+	const published = new Map<string, () => void>();
+	const turns = new Map<string, Promise<void>>();
+	let previousTurn: Promise<void> = Promise.resolve();
+	for (const stream of publicationOrder) {
+		let release = (): void => undefined;
+		const own = new Promise<void>((resolve) => { release = resolve; });
+		published.set(stream, release);
+		turns.set(stream, previousTurn);
+		previousTurn = previousTurn.then(() => own);
+	}
+	const releaseTurns = (streams: readonly string[]): void => {
+		for (const stream of streams) published.get(stream)?.();
+	};
+	const inTurn = async (stream: string, publish: () => Promise<void>): Promise<void> => {
+		await turns.get(stream);
+		try { await publish(); }
+		finally { releaseTurns([stream]); }
+	};
+	const complete = (
 		stream: string,
 		counts: CoverageCounts,
 		metadata: Record<string, unknown> = {},
-	): Promise<void> => {
+	): Promise<void> => inTurn(stream, async () => {
 		if (!(await flush(stream, true, counts))) {
 			await incomplete(stream, "invalid_snapshot_shape", counts);
 			return;
 		}
 		await checkpoint(stream, {
-			fetched_at: services.now().toISOString(),
+			fetched_at: runAt(),
 			...metadata,
 		}, counts);
 		await emitMessage(fullInventoryCoverage(stream, { kind: "enumerated", complete: true, considered: 1, covered: 1 }));
-	};
-	const incomplete = async (
+	});
+	const incomplete = (
 		stream: string,
 		reason: string | CollectionFailure,
 		counts: CoverageCounts = { considered: 0, covered: 0 },
-	): Promise<void> => {
+	): Promise<void> => inTurn(stream, async () => {
 		const failure: CollectionFailure = typeof reason === "string"
 			? { origin: "source", cause: reason, ...counts } : reason;
 		const enumeration = { kind: "enumerated" as const, complete: false,
@@ -202,7 +243,7 @@ export async function collectGitHubBrowser(
 			}
 		}
 		await emitMessage(message, failure);
-	};
+	});
 	const emitEntity = async (stream: string, data: object): Promise<boolean> => {
 		const record = data as RecordData;
 		const validated = validateEntity(stream, record);
@@ -253,9 +294,9 @@ export async function collectGitHubBrowser(
 
 	// History and events read only the API. When the API calls do not use the
 	// page, each runs in its own lane beside the browser streams, and a rate-limit
-	// wait in one never holds up another. Each stream still emits its own records, checkpoint and
-	// failure in order, and every message is one whole JSONL line, so the runtime
-	// sees streams interleave only between messages, never within one.
+	// wait in one never holds up another's reads. Each stream then publishes its
+	// record, checkpoint and coverage or failure in its turn (`inTurn`), so the
+	// streams never interleave and their order does not depend on timing.
 	const collectHistory = () => runIsolated("history", async () => {
 		const issueResult = await collectHistoryType("issue");
 		if (issueResult.failure !== null) {
@@ -287,8 +328,11 @@ export async function collectGitHubBrowser(
 	// A failure in one lane never leaves the other emitting after the run reports it.
 	const settle = (work: Promise<void>): Promise<{ error: unknown } | null> =>
 		work.then(() => null, (error: unknown) => ({ error }));
-	const runHistory = () => wants.has("history") ? settle(collectHistory()) : Promise.resolve(null);
-	const runEvents = () => wants.has("events") ? settle(collectEvents()) : Promise.resolve(null);
+	// A lane that ends, normally or not, gives up its streams' turns.
+	const runHistory = () => wants.has("history")
+		? settle(collectHistory().finally(() => releaseTurns(["history"]))) : Promise.resolve(null);
+	const runEvents = () => wants.has("events")
+		? settle(collectEvents().finally(() => releaseTurns(["events"]))) : Promise.resolve(null);
 	const runBrowserStreams = () => settle((async () => {
 		if (wants.has("profile")) {
 			await runIsolated("profile", async () => {
@@ -324,9 +368,11 @@ export async function collectGitHubBrowser(
 				}
 				// Singleton presence only, with readable embedded collections.
 				// Never issue self coverage or derive deletes from these fields.
-				if (await flush("profile")) {
-					await checkpoint("profile", { fetched_at: services.now().toISOString() }, { considered: 1, covered: 1 });
-				} else await incomplete("profile", "invalid_snapshot_shape");
+				await inTurn("profile", async () => {
+					if (await flush("profile")) {
+						await checkpoint("profile", { fetched_at: runAt() }, { considered: 1, covered: 1 });
+					} else await incomplete("profile", "invalid_snapshot_shape");
+				});
 			});
 		}
 
@@ -369,11 +415,12 @@ export async function collectGitHubBrowser(
 
 		if (wants.has("contributions")) {
 			await runIsolated("contributions", async () => {
-				const year = services.now().getUTCFullYear();
+				const year = new Date(runAt()).getUTCFullYear();
 				const graphs: Array<{
 					days: LegacyContributionDay[];
 					total: number;
 					year: number;
+					windowEnd?: ContributionWindowEnd | null;
 				}> = [];
 				let considered = 0;
 				let rejected = 0;
@@ -406,10 +453,7 @@ export async function collectGitHubBrowser(
 					rejected += graph.rejectedDays;
 					graphs.push({ ...graph, year: itemYear });
 				}
-				const snapshot = buildContributionSnapshot(
-					graphs,
-					services.now().toISOString(),
-				);
+				const snapshot = buildContributionSnapshot(graphs, runAt());
 				const days = new Map<string, LegacyContributionDay>();
 				for (const graph of graphs) {
 					for (const day of graph.days) {
@@ -461,7 +505,7 @@ export async function collectGitHubBrowser(
 				await complete("contributions", { considered: covered, covered });
 			});
 		}
-	})());
+	})().finally(() => releaseTurns(BROWSER_LANE_STREAMS)));
 	// The lanes run side by side only when API calls leave from the user's own
 	// machine. When they go through the run's page (hosts that cannot send them
 	// from the connector), they share the page with the browser streams, which
