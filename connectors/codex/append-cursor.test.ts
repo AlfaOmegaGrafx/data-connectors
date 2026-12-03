@@ -264,6 +264,22 @@ function rolloutStateCursor(
 	return state.cursor as StateCursor;
 }
 
+test("artifact ledger counts spooled bodies without counting a deferred capture", () => {
+	const ledger = new CodexArtifactLedger({ enabled: true });
+	const digest = "a".repeat(64);
+	ledger.record("invented-a", "captured", digest);
+	ledger.record("invented-b", "captured", null);
+	assert.equal(ledger.pendingUpload, 1);
+});
+
+test("artifact backfill remembers distinct session update keys once", () => {
+	const ledger = new CodexArtifactLedger({ enabled: true });
+	ledger.noteBackfilled("invented-a");
+	ledger.noteBackfilled("invented-a");
+	ledger.noteBackfilled("invented-b");
+	assert.deepEqual([...ledger.backfilled], ["invented-a", "invented-b"]);
+});
+
 test("first run full-parses a rollout file and writes a rich per-file cursor", async () => {
 	const codexHome = await mkdtemp(join(tmpdir(), "pdpp-codex-append-first-"));
 	await writeRollout(
