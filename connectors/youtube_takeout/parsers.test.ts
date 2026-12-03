@@ -177,6 +177,22 @@ test("buildPlaylistRecordFromCsvRow requires a Playlist Id", () => {
 	assert.equal(buildPlaylistRecordFromCsvRow(["No Id"], columns), null);
 });
 
+test("subscription CSV skips an identity-less row but keeps later valid rows", () => {
+	assert.deepEqual(
+		parseSubscriptionsCsv(
+			"Channel Id,Channel Title\n,Unnamed\nchannel-fixture,Named",
+		).map((r) => r.channel_id),
+		["channel-fixture"],
+	);
+});
+
+test("playlist CSV without the identity column does not invent records", () => {
+	assert.deepEqual(
+		parsePlaylistsCsv("Playlist Name,Playlist Visibility\nExample,private"),
+		[],
+	);
+});
+
 test("parsePlaylistItemsCsv maps video ids to a stable per-video record", () => {
 	const text =
 		"Video Id,Playlist Video Creation Timestamp\nvid123,2024-01-01T00:00:00Z\n";
