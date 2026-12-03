@@ -600,6 +600,31 @@ test("replaced-prefix rollout file (same size, changed head) full-reparses via t
 	assert.equal(contents.length, 3, "all three current messages re-parsed");
 });
 
+test("session fingerprint recovery skips malformed siblings and keeps recorded zero", async () => {
+	const { readPriorThreadFingerprints } = await import("./index.ts");
+	const result = readPriorThreadFingerprints({ state: { sessions: {
+		thread_fingerprints: {
+			malformed: [],
+			healthy: { updated_at: 8, message_count: 0, function_call_count: 2 },
+		},
+	} } });
+	assert.deepEqual([...result], [
+		["healthy", { updated_at: 8, message_count: 0, function_call_count: 2 }],
+	]);
+});
+
+test("wrong-type session fingerprint fields stay unknown without losing good fields", async () => {
+	const { readPriorThreadFingerprints } = await import("./index.ts");
+	const result = readPriorThreadFingerprints({ state: { sessions: {
+		thread_fingerprints: {
+			partial: { updated_at: "8", message_count: 3, function_call_count: false, retained_sha256: "" },
+		},
+	} } });
+	assert.deepEqual(result.get("partial"), {
+		updated_at: null, message_count: 3, function_call_count: null,
+	});
+});
+
 test("legacy file_mtimes-only cursor reparses once, then writes a rich cursor that enables tailing", async () => {
 	const codexHome = await mkdtemp(join(tmpdir(), "pdpp-codex-append-legacy-"));
 	const fileName = `rollout-2026-04-15T12-26-06-${SESSION_ID}.jsonl`;
