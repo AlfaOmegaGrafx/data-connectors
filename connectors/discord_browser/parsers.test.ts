@@ -228,6 +228,50 @@ test("a message record keeps the owner's text, times and attachment names", () =
 	for (const hit of parsed.hits) assertValid("messages", hit.record);
 });
 
+test("Discord search records distinguish explicit false and zero from omitted flags", () => {
+	const parsed = parseSearchPage(
+		{
+			total_results: 2,
+			messages: [
+				[{ id: "1", author: { id: "2" }, pinned: false, type: 0 }],
+				[{ id: "3", author: { id: "2" } }],
+			],
+		},
+		SEARCHED,
+	);
+	assert.ok(parsed.ok);
+	assert.deepEqual(
+		parsed.hits.map(({ record }) => [record.pinned, record.type]),
+		[
+			[false, 0],
+			[null, null],
+		],
+	);
+});
+
+test("Discord search normalizes source offsets and leaves an invalid edited time absent", () => {
+	const parsed = parseSearchPage(
+		{
+			total_results: 1,
+			messages: [
+				[
+					{
+						id: "1",
+						author: { id: "2" },
+						timestamp: "2026-01-02T03:04:05+02:00",
+						edited_timestamp: "not a timestamp",
+					},
+				],
+			],
+		},
+		SEARCHED,
+	);
+	assert.ok(parsed.ok);
+	assert.equal(parsed.hits[0]?.record.timestamp, "2026-01-02T01:04:05.000Z");
+	assert.equal(parsed.hits[0]?.timestampMs, Date.UTC(2026, 0, 2, 1, 4, 5));
+	assert.equal(parsed.hits[0]?.record.edited_timestamp, null);
+});
+
 test("a message with no timestamp is dated by its id", () => {
 	const parsed = parseSearchPage(
 		{
