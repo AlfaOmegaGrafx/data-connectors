@@ -39,6 +39,32 @@ export function hasUncoveredInventory(value: Record<string, unknown>): boolean {
 	);
 }
 
+const COVERAGE_MESSAGES: ReadonlySet<string> = new Set([
+	"RECORD",
+	"SKIP_RESULT",
+	"DETAIL_GAP",
+	"DETAIL_COVERAGE",
+	"STREAM_EVIDENCE",
+]);
+
+/** STREAM_EVIDENCE that cannot be read, or that counts a gapped or unaccounted item, leaves work undone. */
+function accountsForEveryItem(message: Message): boolean {
+	const { considered, outcomes } = message;
+	if (!isCount(considered) || outcomes === null || typeof outcomes !== "object")
+		return false;
+	const { emitted, unchanged, gapped, unaccounted } = outcomes as Record<
+		string,
+		unknown
+	>;
+	return (
+		isCount(emitted) &&
+		isCount(unchanged) &&
+		gapped === 0 &&
+		unaccounted === 0 &&
+		emitted + unchanged === considered
+	);
+}
+
 export function isCollectionSkip(message: Message): boolean {
 	// The runtime emits this receipt for a row it kept. It is not omitted work.
 	return message.reason !== "shape_check_unmodeled_value";
@@ -138,7 +164,12 @@ export class StreamCoverageObserver {
 	observe(sent: { type: string }): void {
 		const message = sent as Message;
 		const stream = message.stream;
-		if (typeof stream !== "string") return;
+		if (typeof stream !== "string" || stream.length === 0) {
+			// A report that names no stream could be about any of them.
+			if (COVERAGE_MESSAGES.has(message.type))
+				for (const facts of this.facts.values()) facts.incomplete = true;
+			return;
+		}
 		const facts = this.facts.get(stream);
 		if (!facts) return;
 		switch (message.type) {
@@ -161,6 +192,9 @@ export class StreamCoverageObserver {
 				return;
 			case "DETAIL_GAP":
 				facts.incomplete = true;
+				return;
+			case "STREAM_EVIDENCE":
+				facts.incomplete ||= !accountsForEveryItem(message);
 				return;
 			case "DETAIL_COVERAGE": {
 				facts.incomplete ||= hasUncoveredInventory(message);

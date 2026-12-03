@@ -79,6 +79,65 @@ for (const [label, messages, expected] of [
 		[record, record, buildFullScanCoverageMessage("s", 2)],
 		[],
 	],
+	[
+		"a later gap that names no stream",
+		[record, complete, { type: "DETAIL_GAP", state_stream: "s" }],
+		[],
+	],
+	[
+		"a later receipt with an unreadable stream",
+		[record, complete, { ...windowReceipt, stream: 7, covered: 0 }],
+		[],
+	],
+	[
+		"a later skip with an empty stream name",
+		[record, complete, { ...skipped, stream: "" }],
+		[],
+	],
+	[
+		"stream evidence that counts a gapped item",
+		[
+			record,
+			complete,
+			{
+				type: "STREAM_EVIDENCE",
+				stream: "s",
+				reference_only: true,
+				considered: 2,
+				outcomes: { emitted: 1, unchanged: 0, gapped: 1, unaccounted: 0 },
+			},
+		],
+		[],
+	],
+	[
+		"stream evidence without readable outcomes",
+		[
+			record,
+			complete,
+			{
+				type: "STREAM_EVIDENCE",
+				stream: "s",
+				reference_only: true,
+				considered: 1,
+			},
+		],
+		[],
+	],
+	[
+		"stream evidence that accounts for every item",
+		[
+			record,
+			complete,
+			{
+				type: "STREAM_EVIDENCE",
+				stream: "s",
+				reference_only: true,
+				considered: 1,
+				outcomes: { emitted: 1, unchanged: 0, gapped: 0, unaccounted: 0 },
+			},
+		],
+		["s"],
+	],
 ] as const) {
 	test(`coverage uses connector evidence: ${label}`, () => {
 		const result = read(messages);
