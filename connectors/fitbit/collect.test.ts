@@ -531,6 +531,34 @@ function withWalk(
 	family.walk = { ...family.walk, ...change };
 }
 
+test("sleep-score columns follow trimmed header names rather than column order", async () => {
+	const { readScoreRow, resolveScoreColumns } = await import("./parsers.ts");
+	const columns = resolveScoreColumns([
+		" overall_score ",
+		"unused",
+		"sleep_log_entry_id",
+	]);
+	assert.deepEqual(columns, { id: 2, score: 0, width: 3 });
+	assert.ok(columns);
+	assert.deepEqual(readScoreRow(["72", "ignored", "123"], columns), {
+		kind: "value",
+		key: "123",
+		reading: { value: 72, unreadable: false, present: true },
+	});
+});
+
+test("a duplicate score header is ambiguous even if only one spelling is padded", async () => {
+	const { resolveScoreColumns } = await import("./parsers.ts");
+	assert.equal(
+		resolveScoreColumns([
+			"overall_score",
+			" overall_score ",
+			"sleep_log_entry_id",
+		]),
+		null,
+	);
+});
+
 test("reasonFor: the device beats size, size beats a cut file, a cut file beats a changed layout", () => {
 	const device = dailyRead();
 	withWalk(device, "steps", { oversizedFiles: 1 });
