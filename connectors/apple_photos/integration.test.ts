@@ -110,6 +110,57 @@ function runApplePhotos(
 	});
 }
 
+const syntheticPhotoRecord = {
+	id: "a".repeat(24),
+	filename: "invented.jpg",
+	content_type: "image/jpeg",
+	size_bytes: 7,
+	content_sha256: "b".repeat(64),
+	hydration_status: "hydrated",
+	hydration_error: null,
+	blob_ref: {
+		blob_id: "synthetic-blob",
+		mime_type: "image/jpeg",
+		sha256: "b".repeat(64),
+		size_bytes: 7,
+	},
+	taken_at: null,
+	file_modified_at: "2025-01-08T00:00:00Z",
+	latitude: null,
+	longitude: null,
+	camera_make: null,
+	camera_model: null,
+};
+
+test("apple_photos refuses a malformed nested blob digest even when the record digest is valid", () => {
+	assert.equal(photosSchema.safeParse(syntheticPhotoRecord).success, true);
+	const checked = photosSchema.safeParse({
+		...syntheticPhotoRecord,
+		blob_ref: { ...syntheticPhotoRecord.blob_ref, sha256: "short" },
+	});
+	assert.equal(checked.success, false);
+	if (!checked.success) {
+		assert.deepEqual(
+			checked.error.issues.map((issue) => issue.path),
+			[["blob_ref", "sha256"]],
+		);
+	}
+});
+
+test("apple_photos refuses a fractional blob byte count", () => {
+	const checked = photosSchema.safeParse({
+		...syntheticPhotoRecord,
+		blob_ref: { ...syntheticPhotoRecord.blob_ref, size_bytes: 7.5 },
+	});
+	assert.equal(checked.success, false);
+	if (!checked.success) {
+		assert.deepEqual(
+			checked.error.issues.map((issue) => issue.path),
+			[["blob_ref", "size_bytes"]],
+		);
+	}
+});
+
 test("apple_photos SKIP_RESULTs export_not_found when the export dir does not exist", async () => {
 	const nonexistentDir = join(
 		process.cwd(),
