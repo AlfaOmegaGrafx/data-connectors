@@ -183,6 +183,34 @@ test("training session: list fields plus the analysis summary's", () => {
 	});
 });
 
+const syntheticHeartRateRow = {
+	id: 123,
+	duration: 60,
+	hrAvg: 0,
+	sportId: 1,
+	startDate: "2030-01-01T12:00:00",
+};
+
+test("recorded heart rate can come from the summary maximum alone", async () => {
+	const { recordedHeartRate } = await import("./parsers.ts");
+	assert.equal(
+		recordedHeartRate(syntheticHeartRateRow, { id: 123, hrMax: 140 }),
+		true,
+	);
+});
+
+test("zero readings in list and summary do not trigger heart-rate detail hydration", async () => {
+	const { recordedHeartRate } = await import("./parsers.ts");
+	assert.equal(
+		recordedHeartRate(syntheticHeartRateRow, {
+			id: 123,
+			hrAverage: 0,
+			hrMax: 0,
+		}),
+		false,
+	);
+});
+
 test("heart rate samples: every second Polar recorded, gaps kept, trailing gaps dropped", () => {
 	const data = fixtureData();
 	const row = parseTrainingRow(data.training[0]);
