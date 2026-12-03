@@ -52,6 +52,45 @@ function scriptedFetch(
 	};
 }
 
+test("a newly selected aggregate starts at account history even beside a resumed stream", async () => {
+	const accountStart = "2026-01-01T00:00:00.000Z";
+	const source = scriptedFetch(
+		{
+			account: {
+				id: 1,
+				username: "synthetic",
+				email: "synthetic@example.com",
+				type: "synthetic",
+				user_id: 1,
+				created_at: accountStart,
+			},
+			user: { id: 1, first_name: "Synthetic", last_name: "Example" },
+			membership: { status: "synthetic", in_effect: true },
+		},
+		[],
+	);
+	const stateStreams: string[] = [];
+	await collectWhoop({
+		emit: async (message) => {
+			if (message.type === "STATE") stateStreams.push(message.stream);
+		},
+		emitRecord: async () => {
+			assert.fail("An empty source should not emit records");
+		},
+		fetchPath: source.fetch,
+		now: new Date("2026-04-01T00:00:00.000Z"),
+		requested: new Set(["cycles", "sleeps"]),
+		state: { cycles: { through: "2026-03-01T00:00:00.000Z" } },
+	});
+	assert.equal(
+		new URL(source.calls[1] ?? "/", "https://example.invalid").searchParams.get(
+			"startTime",
+		),
+		accountStart,
+	);
+	assert.deepEqual(stateStreams, ["cycles", "sleeps"]);
+});
+
 test("collectWhoop emits six validated streams before post-record state", async () => {
 	const bootstrap = await fixture("bootstrap.json");
 	const cycles = await fixture("cycles.json");
