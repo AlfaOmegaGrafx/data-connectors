@@ -700,10 +700,13 @@ async function readWindow(
 		const listed = activityPage(outcome.data);
 		if (listed === null) return SHAPELESS("An activity-list answer");
 		built.push(...listed.rows.map(activityRecord));
-		// An empty page always ends the window. When COROS says how many pages there are, that
-		// count decides, so a server that caps the page below PAGE_SIZE still reads every page;
-		// only when it does not say does a short page end the window.
-		if (listed.rows.length === 0) return { ok: true, built };
+		// An empty page is terminal only if it does not contradict the provider's page count.
+		if (listed.rows.length === 0) {
+			if (listed.totalPage !== null && pageNumber < listed.totalPage) {
+				return SHAPELESS("An activity page before the declared end");
+			}
+			return { ok: true, built };
+		}
 		if (listed.totalPage !== null) {
 			if (pageNumber >= listed.totalPage) return { ok: true, built };
 		} else if (listed.rows.length < PAGE_SIZE) {
