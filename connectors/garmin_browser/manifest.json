@@ -7,7 +7,7 @@
 	},
 	"connector_key": "garmin-browser",
 	"manifest_uri": "https://registry.pdpp.dev/connectors/garmin-browser",
-	"version": "0.1.16",
+	"version": "0.1.17",
 	"display_name": "Garmin (Browser Sign-In)",
 	"brand": {
 		"icon": "icon.svg",
@@ -60,7 +60,6 @@
 					"steps": {
 						"type": ["integer", "null"],
 						"minimum": 0,
-						"x_pdpp_role": "amount",
 						"description": "Steps over the day."
 					},
 					"resting_heart_rate_bpm": {
@@ -161,7 +160,6 @@
 						"type": ["integer", "null"],
 						"minimum": 0,
 						"maximum": 86400,
-						"x_pdpp_role": "amount",
 						"description": "Time asleep, in seconds: deep, light and REM sleep together."
 					},
 					"deep_sleep_duration_s": {
@@ -275,7 +273,6 @@
 						"type": ["integer", "null"],
 						"exclusiveMinimum": 0,
 						"exclusiveMaximum": 1000,
-						"x_pdpp_role": "amount",
 						"description": "Average overnight heart rate variability, in milliseconds; null for a night with no overnight reading, while the status and seven-day average carry on."
 					},
 					"weekly_average_ms": {
@@ -351,7 +348,6 @@
 					"weekly_training_load": {
 						"type": ["number", "null"],
 						"minimum": 0,
-						"x_pdpp_role": "amount",
 						"description": "Training load over the seven days to this one, in Garmin's load units; null where the watch does not report it."
 					},
 					"training_paused": {
@@ -433,7 +429,6 @@
 					"distance_m": {
 						"type": ["number", "null"],
 						"minimum": 0,
-						"x_pdpp_role": "amount",
 						"description": "Distance, in metres; null for an activity without one."
 					},
 					"calories_kcal": {

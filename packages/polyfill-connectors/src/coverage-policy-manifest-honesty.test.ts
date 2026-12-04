@@ -255,8 +255,9 @@ const KNOWN_MISSING_REQUIRED = new Map([
 	["chase.current_activity", "941cb66bfef81f48"],
 	["chase.statements", "42f171687cb31b07"],
 	// The schema gained an optional currency property; the stream still has the
-	// same implicit required default.
-	["chase.balances", "b771968b928932bc"],
+	// same implicit required default. Its balances then gained currency units
+	// that name that property, and dropped the amount role, with the same default.
+	["chase.balances", "9da3ca1e90bcc6e6"],
 	// consent_time_field moved from create_time to update_time; the stream still
 	// has the same implicit required default.
 	// The already-integrated memories.type schema changed this fingerprint before
@@ -353,12 +354,12 @@ const KNOWN_MISSING_REQUIRED = new Map([
 	["twitter_archive.direct_messages", "2b3c295be264d6ac"],
 	["uber.trips", "e5a6e4ab2ce5e2f6"],
 	["usaa.accounts", "e84b330b3528e79a"],
-	["usaa.account_stats", "6e2bfff947a4439b"],
+	["usaa.account_stats", "44b53d9bfb531026"],
 	["usaa.transactions", "10acd92563f820bd"],
 	["usaa.statements", "88963a59e76fe12e"],
 	["usaa.inbox_messages", "87b8505cb1e29936"],
 	["usaa.credit_card_billing", "cbbb29355db0e09c"],
-	["usaa.credit_card_billing_stats", "0d0030ccbfe038e4"],
+	["usaa.credit_card_billing_stats", "b48c401c5dbfbf03"],
 	["whatsapp.chats", "bda40161868cb51d"],
 	["whatsapp.messages", "0ca393093fdd3ee7"],
 	["whatsapp.attachments", "b34fceb4e643d2b0"],
@@ -366,12 +367,12 @@ const KNOWN_MISSING_REQUIRED = new Map([
 	["wholefoods.order_items", "64da9ffc7bab5eaf"],
 	["ynab.budgets", "e8476b164b31a208"],
 	["ynab.accounts", "db6d5e850d1e0547"],
-	["ynab.account_stats", "97b5e61008b1e538"],
+	["ynab.account_stats", "d46926a0eb84aa19"],
 	["ynab.category_groups", "bbae3e5ae7aa0797"],
 	["ynab.categories", "e97af498f620ac5e"],
 	["ynab.payees", "adbaeb2df184bbf7"],
 	["ynab.payee_locations", "2a7c30e0d389d609"],
-	["ynab.transactions", "25ca417c1dc282d3"],
+	["ynab.transactions", "6049d64c0b2fe783"],
 	["ynab.scheduled_transactions", "5f8dfe081f555d8d"],
 	["ynab.months", "365a162a9071baf5"],
 	["ynab.month_categories", "9a04c2a4f7c6d957"],
