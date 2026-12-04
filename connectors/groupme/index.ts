@@ -2094,9 +2094,10 @@ async function collectDirectChatMessagesForChat(
 	progressWithSignals: ProgressFn,
 	emitRecord: (stream: string, data: RecordData) => Promise<void>,
 	sinceEpochSeconds: number | null = null,
-): Promise<PerConversationWalkResult> {
+): Promise<PerConversationWalkResult & { unaccounted?: number }> {
 	let beforeId: string | undefined;
 	let totalSeen = 0;
+	let providerRowsSeen = 0;
 	const usedCursors = new Set<string>();
 	const otherUserId = chat.other_user?.id;
 	const chatId = directChatIdentity(chat);
@@ -2130,13 +2131,20 @@ async function collectDirectChatMessagesForChat(
 			// the response's `count` and its served page describe the same whole
 			// history, and a `count > 0` empty page means this walk stopped before
 			// reaching everything the total implies.
+			const unaccounted = Math.max(
+				0,
+				(Number.isSafeInteger(resp.count) ? resp.count : 0) - providerRowsSeen,
+			);
 			return {
 				totalSeen,
 				newestMessageId: undefined,
-				unprovenBoundary: pageEndedShortOfProviderCount({
-					count: resp.count,
-					messages,
-				}),
+				unaccounted,
+				unprovenBoundary:
+					unaccounted > 0 &&
+					pageEndedShortOfProviderCount({
+						count: resp.count,
+						messages,
+					}),
 			};
 		}
 
@@ -2146,6 +2154,7 @@ async function collectDirectChatMessagesForChat(
 		// here — see the function doc comment: this endpoint's ordering is
 		// undocumented, so the walk always continues to the natural end.
 		const { inScope } = applySinceBoundToPage(messages, sinceEpochSeconds);
+		providerRowsSeen += messages.length;
 		totalSeen += inScope.length;
 		await progressWithSignals("Fetched direct messages page", {
 			stream: "direct_chat_messages",
@@ -2179,6 +2188,11 @@ async function collectDirectChatMessagesForChat(
 	}
 }
 
+interface DirectChatMessagesOutcome extends CollectionOutcome {
+	unprovenBoundary?: true;
+	unaccounted?: number;
+}
+
 export async function collectDirectChatMessages(
 	token: string,
 	cursor: ReturnType<typeof openFingerprintCursor>,
@@ -2188,12 +2202,14 @@ export async function collectDirectChatMessages(
 	emitRecord: (stream: string, data: RecordData) => Promise<void>,
 	sinceEpochSeconds: number | null = null,
 	reportStreamFailure?: CollectContext["reportStreamFailure"],
-): Promise<CollectionOutcome> {
+): Promise<DirectChatMessagesOutcome> {
 	await progressWithSignals("Fetching GroupMe direct messages", {
 		stream: "direct_chat_messages",
 		phase: "start",
 	});
-	return await runCollectionPass(
+	let unprovenBoundary = false;
+	let unaccounted = 0;
+	const outcome = await runCollectionPass(
 		"direct_chat_messages",
 		"direct messages",
 		progressWithSignals,
@@ -2218,11 +2234,18 @@ export async function collectDirectChatMessages(
 					sinceEpochSeconds,
 				);
 				considered += chatResult.totalSeen;
+				if (chatResult.unprovenBoundary) {
+					unprovenBoundary = true;
+					unaccounted += chatResult.unaccounted ?? 0;
+				}
 			}
 			return { considered };
 		},
 		reportStreamFailure,
 	);
+	return !outcome.failed && unprovenBoundary
+		? { ...outcome, unprovenBoundary: true, unaccounted }
+		: outcome;
 }
 
 /**
@@ -2768,7 +2791,7 @@ export async function collect(
 			reportStreamFailure,
 		);
 	}
-	let directChatMessagesOutcome: CollectionOutcome | undefined;
+	let directChatMessagesOutcome: DirectChatMessagesOutcome | undefined;
 	if (requested.has("direct_chat_messages")) {
 		directChatMessagesOutcome = await collectDirectChatMessages(
 			token,
@@ -2849,12 +2872,21 @@ export async function collect(
 			stream: "direct_chat_messages",
 			cursor: { fingerprints: directChatMessageCursor.toState() },
 		});
-		await emit(
-			buildFullScanCoverageMessage(
-				"direct_chat_messages",
-				directChatMessagesOutcome.considered,
-			),
-		);
+		if (directChatMessagesOutcome.unprovenBoundary) {
+			await emit({
+				type: "SKIP_RESULT",
+				stream: "direct_chat_messages",
+				reason: "history_ended_before_provider_count",
+				message: `GroupMe returned an empty page before direct-message history could be verified; ${directChatMessagesOutcome.unaccounted ?? 0} message(s) in GroupMe's total were not served.`,
+			});
+		} else {
+			await emit(
+				buildFullScanCoverageMessage(
+					"direct_chat_messages",
+					directChatMessagesOutcome.considered,
+				),
+			);
+		}
 	}
 	if (attachmentsRequested) {
 		const parentOutcomes = {
