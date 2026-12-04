@@ -82,24 +82,45 @@ const CARD_HIDDEN_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT"]);
 function cardText(node: Node): string {
 	let text = "";
 	let lastFragment = "";
-	const walk = (current: Node): void => {
+	let lastDepth = -1;
+	let pendingIso: { text: string; depth: number } | undefined;
+	const walk = (current: Node, depth: number): void => {
 		if (current.nodeType === 3) {
-			const fragment = current.nodeValue ?? "";
-			// SHOP_MONEY_RE accepts $ as its only currency symbol. A completed
-			// fraction or a block boundary must not absorb the next numeric field.
-			const continuesDollarPrice = /(?:^|\s)\$[\d,]*(?:\.\d{0,1})?$/.test(text)
-				&& /^[\d.]/.test(fragment);
-			// An ISO amount split as "12" + ".50 USD", or "12" + ".50" + "USD",
-			// keeps its cents. Join only when the whole previous fragment is the
-			// integer and this fragment is only the fraction, with or without its
-			// code: "Order 12" followed by ".50 USD" stays apart. A block
-			// boundary clears the previous fragment, so it cannot join.
-			const continuesIsoPrice = /^[\d,]+$/.test(lastFragment)
+			const fragment = (current.nodeValue ?? "").trim();
+			if (!fragment) return;
+			// Join only a whole numeric continuation. A neighboring count or
+			// status is a different field, even if it starts with a digit.
+			const dollar = text.trimEnd().match(/(?:^|\s)\$([\d,]*(?:\.\d{0,1})?)$/);
+			const continuesDollarPrice = dollar !== null
+				&& /^[\d,.]+$/.test(fragment)
+				&& /^[\d,]+(?:\.\d{0,2})?$/.test(dollar[1] + fragment);
+
+			// Keep the existing 12 + .50 + USD form. Also repair a split
+			// inside the fraction when the next fragment supplies the unit.
+			// An intervening block resets lastFragment.
+			const startsIsoFraction = /^[\d,]+$/.test(lastFragment)
 				&& /^\.\d{1,2}(?:\s*(?:USD|EUR|GBP|CAD)\b|$)/i.test(fragment);
-			const continuesPrice = continuesDollarPrice || continuesIsoPrice;
-			if (!continuesPrice) text += " ";
-			text += fragment;
+			const isoTail = fragment.match(/^(\d{1,2})\s*(?:USD|EUR|GBP|CAD)$/i);
+			const completesIsoFraction = /^[\d,]+\.\d?$/.test(lastFragment)
+				&& isoTail !== null
+				&& /^[\d,]+\.\d{1,2}$/.test(lastFragment + isoTail[1]);
+
+			// Hold a possible numeric continuation until an adjacent sibling-depth
+			// currency confirms it; otherwise leave the two fields separate.
+			const carryIso = lastDepth === depth
+				&& /^[\d,]+\.\d?$/.test(lastFragment)
+				&& /^\d{1,2}$/.test(fragment)
+				&& /^[\d,]+\.\d{1,2}$/.test(lastFragment + fragment)
+				? { text: text.trimEnd() + fragment, depth }
+				: undefined;
+			if (pendingIso?.depth === depth && /^(?:USD|EUR|GBP|CAD)$/i.test(fragment))
+				text = pendingIso.text + " " + fragment;
+			else if (continuesDollarPrice || startsIsoFraction || completesIsoFraction)
+				text = text.trimEnd() + fragment;
+			else text += " " + fragment;
+			pendingIso = carryIso;
 			lastFragment = fragment;
+			lastDepth = depth;
 			return;
 		}
 		const tag = current.nodeType === 1
@@ -110,14 +131,16 @@ function cardText(node: Node): string {
 		if (block) {
 			text += " ";
 			lastFragment = "";
+			pendingIso = undefined;
 		}
-		for (const child of current.childNodes) walk(child);
+		for (const child of current.childNodes) walk(child, depth + 1);
 		if (block) {
 			text += " ";
 			lastFragment = "";
+			pendingIso = undefined;
 		}
 	};
-	walk(node);
+	walk(node, 0);
 	return text.replace(/\s+/g, " ").trim();
 }
 

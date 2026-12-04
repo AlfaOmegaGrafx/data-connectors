@@ -513,6 +513,21 @@ test("current GitHub profile: contribution heading, tab counter, badges and empt
 	assert.equal(parsed.complete, true);
 });
 
+test("an overflowing repository counter is unreadable without hiding real zero", async () => {
+	const html = await fixture("profile-current-github.html");
+	const parse = (count: string) => parseProfilePage(
+		html.replace('class="prc-CounterLabel-CounterLabel-synthetic">8</span>',
+			`class="prc-CounterLabel-CounterLabel-synthetic">${count}</span>`),
+		"https://github.com/sample-user",
+	);
+	const overflow = parse("9".repeat(320));
+	assert.ok(overflow.row);
+	assert.equal(overflow.row.repositoryCount, undefined);
+	assert.ok(overflow.unreadableFields.includes("repositoryCount"));
+	assert.equal(parse("0").row?.repositoryCount, 0);
+	assert.equal(parse("1.2k").row?.repositoryCount, 1_200);
+});
+
 test("profile details list with an entry that has no readable fields stays unreadable", () => {
 	const parsed = parseProfilePage(
 		'<span class="p-nickname">sample-user</span><ul class="vcard-details"><li class="vcard-detail">?</li></ul>',

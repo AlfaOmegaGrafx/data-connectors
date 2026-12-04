@@ -1480,11 +1480,49 @@ export async function acquireIsolatedBrowser(
 	options: AcquireIsolatedBrowserOptions,
 ): Promise<IsolatedBrowser> {
 	return withScenarioClockPaused(async () => {
-		const acquired = await acquireIsolatedBrowserWithClock(options);
-		const release = acquired.release;
-		acquired.release = () => withScenarioClockPaused(release);
-		return acquired;
+		const restore = options.harRecording ? holdHarNetworkSwitch() : undefined;
+		try {
+			const acquired = await acquireIsolatedBrowserWithClock(options);
+			const release = acquired.release;
+			if (restore) {
+				let releasing: Promise<void> | undefined;
+				acquired.release = () =>
+					(releasing ??= withScenarioClockPaused(async () => {
+						try {
+							await release();
+						} finally {
+							restore();
+						}
+					}));
+			} else {
+				acquired.release = () => withScenarioClockPaused(release);
+			}
+			return acquired;
+		} catch (error) {
+			restore?.();
+			throw error;
+		}
 	});
+}
+
+let harNetworkSwitchUsers = 0;
+let previousHarNetworkSwitch: string | undefined;
+
+function holdHarNetworkSwitch(): () => void {
+	if (harNetworkSwitchUsers++ === 0) {
+		previousHarNetworkSwitch = process.env[DISABLE_SERVICE_WORKER_NETWORK_ENV];
+		process.env[DISABLE_SERVICE_WORKER_NETWORK_ENV] = "1";
+	}
+	return () => {
+		if (--harNetworkSwitchUsers !== 0) return;
+		if (previousHarNetworkSwitch === undefined) {
+			delete process.env[DISABLE_SERVICE_WORKER_NETWORK_ENV];
+		} else {
+			process.env[DISABLE_SERVICE_WORKER_NETWORK_ENV] =
+				previousHarNetworkSwitch;
+		}
+		previousHarNetworkSwitch = undefined;
+	};
 }
 
 /**
@@ -1519,11 +1557,6 @@ async function acquireIsolatedBrowserWithClock({
 }: AcquireIsolatedBrowserOptions): Promise<IsolatedBrowser> {
 	if (!(profileName && PROFILE_NAME_RE.test(profileName))) {
 		throw new Error("profileName required, must be [A-Za-z0-9_-]+");
-	}
-	if (harRecording) {
-		// Before launch or attach, so it covers every worker the driver
-		// attaches to. See `DISABLE_SERVICE_WORKER_NETWORK_ENV`.
-		process.env[DISABLE_SERVICE_WORKER_NETWORK_ENV] = "1";
 	}
 	// Remote-CDP attach: skip the entire local-launch path. The remote
 	// browser owns its own profile and lifecycle (e.g. the n.eko container);

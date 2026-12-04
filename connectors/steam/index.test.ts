@@ -625,6 +625,63 @@ test("steamCollect - resolves a custom profile name before sending SteamID64 dow
 	assert.equal(records[0]?.data.personaname, "Synthetic Fixture");
 });
 
+test("steamCollect - binds profile coverage and freshness to the requested account", async (t) => {
+	const originalSteamUserId = process.env.STEAM_USER_ID;
+	const ownerId = "76561198012345678";
+	const owner = { steamid: ownerId, personaname: "Requested fixture" };
+	const other = { steamid: "76561198012345679", personaname: "Other fixture" };
+	let profile: Record<string, unknown> = {};
+	t.mock.method(
+		globalThis,
+		"fetch",
+		async () =>
+			new Response(JSON.stringify({ response: profile }), { status: 200 }),
+	);
+	const records: Array<Record<string, unknown>> = [];
+	const messages: Array<{ type: string }> = [];
+	const run = () =>
+		steamCollect({
+			state: {},
+			requested: new Map([["profile", { name: "profile" }]]),
+			credentials: { STEAM_API_KEY: "synthetic-api-key" },
+			emit: async (message) => {
+				messages.push(message as { type: string });
+			},
+			emitRecord: async (_stream, record) => {
+				records.push(record);
+			},
+			progress: async () => {},
+		});
+	try {
+		process.env.STEAM_USER_ID = ownerId;
+		profile = { players: [other, owner] };
+		await run();
+		assert.deepEqual(
+			records.map((record) => record.steamid),
+			[ownerId],
+		);
+		assert.ok(messages.some((message) => message.type === "STATE"));
+
+		records.length = messages.length = 0;
+		profile = { players: [other] };
+		await assert.rejects(run(), /steam_profile_identity_not_found/);
+		assert.deepEqual(records, []);
+		assert.ok(!messages.some((message) => message.type === "STATE"));
+
+		profile = {};
+		await assert.rejects(run(), /response\.players/);
+		assert.ok(!messages.some((message) => message.type === "STATE"));
+
+		profile = { players: [] };
+		await run();
+		assert.deepEqual(records, []);
+		assert.ok(messages.some((message) => message.type === "STATE"));
+	} finally {
+		if (originalSteamUserId === undefined) delete process.env.STEAM_USER_ID;
+		else process.env.STEAM_USER_ID = originalSteamUserId;
+	}
+});
+
 test("steamCollect - rejects a vanity resolver response that is not a SteamID64", async () => {
 	const originalFetch = globalThis.fetch;
 	const originalSteamUserId = process.env.STEAM_USER_ID;
@@ -662,6 +719,145 @@ test("steamCollect - rejects a vanity resolver response that is not a SteamID64"
 		} else {
 			process.env.STEAM_USER_ID = originalSteamUserId;
 		}
+	}
+});
+
+test("keeps successful persona batches when a later batch fails", async () => {
+	const owner = "76561198012345678";
+	const friends = Array.from({ length: 101 }, (_, i) => ({
+		steamid: String(76561198000000000n + BigInt(i)),
+		relationship: "friend",
+		friend_since: 1_700_000_000,
+	}));
+	const originalFetch = globalThis.fetch;
+	let secondBatchFails = true;
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		if (url.pathname.endsWith("/GetFriendList/v0001")) {
+			return Response.json({ friendslist: { friends } });
+		}
+		assert.ok(url.pathname.endsWith("/GetPlayerSummaries/v0002"));
+		const ids = (url.searchParams.get("steamids") ?? "").split(",");
+		if (ids.length === 1 && secondBatchFails)
+			throw new Error("synthetic batch failure");
+		return Response.json({
+			response: {
+				players: ids.map((steamid) => ({
+					steamid,
+					personaname: "Person " + steamid,
+				})),
+			},
+		});
+	};
+	const run = async (state: Record<string, unknown>) => {
+		const records: Record<string, unknown>[] = [];
+		let checkpoint: Record<string, unknown> | undefined;
+		let gap = false;
+		await steamCollect({
+			state,
+			requested: new Map([["friends", { name: "friends" }]]),
+			credentials: { STEAM_API_KEY: "synthetic-api-key", STEAM_USER_ID: owner },
+			emit: async (message) => {
+				if (message.type === "STATE" && message.stream === "friends")
+					checkpoint = message.cursor as Record<string, unknown>;
+				if (
+					message.type === "SKIP_RESULT" &&
+					message.reason === "steam_friend_persona_batch_incomplete"
+				)
+					gap =
+						typeof message.recovery_hint === "object" &&
+						message.recovery_hint?.retryable === true;
+			},
+			emitRecord: async (stream, data) => {
+				assert.equal(stream, "friends");
+				records.push(data);
+			},
+			progress: async () => {},
+		});
+		return { records, checkpoint, gap };
+	};
+	try {
+		const first = await run({});
+		assert.equal(first.records.length, 101);
+		assert.equal(
+			first.records[0]?.persona_name,
+			"Person " + friends[0]!.steamid,
+		);
+		assert.equal(first.gap, true);
+		secondBatchFails = false;
+		const complete = await run({});
+		assert.equal(
+			complete.records.at(-1)?.persona_name,
+			"Person " + friends[100]!.steamid,
+		);
+		secondBatchFails = true;
+		const retry = await run({ friends: complete.checkpoint });
+		assert.equal(retry.gap, true);
+		assert.ok(
+			!retry.records.some((row) => row.steamid === friends[100]!.steamid),
+		);
+		assert.deepEqual(
+			retry.checkpoint?.fingerprints,
+			complete.checkpoint?.fingerprints,
+		);
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test("does not certify recent play when both list and total are missing", async () => {
+	const originalFetch = globalThis.fetch;
+	let response: Record<string, unknown> = {};
+	globalThis.fetch = async (input) => {
+		assert.ok(
+			new URL(String(input)).pathname.endsWith("/GetRecentlyPlayedGames/v0001"),
+		);
+		return Response.json({ response });
+	};
+	const run = async () => {
+		let gap = false;
+		let state = false;
+		let covered = false;
+		await steamCollect({
+			state: {},
+			requested: new Map([
+				["recently_played_games", { name: "recently_played_games" }],
+			]),
+			credentials: {
+				STEAM_API_KEY: "synthetic-api-key",
+				STEAM_USER_ID: "76561198012345678",
+			},
+			emit: async (message) => {
+				if (
+					message.type === "SKIP_RESULT" &&
+					message.stream === "recently_played_games" &&
+					message.reason === "steam_response_malformed"
+				)
+					gap = true;
+				if (
+					message.type === "STATE" &&
+					message.stream === "recently_played_games"
+				)
+					state = true;
+				if (
+					message.type === "DETAIL_COVERAGE" &&
+					message.stream === "recently_played_games"
+				)
+					covered = true;
+			},
+			emitRecord: async () => {
+				assert.fail("empty fixture must not emit a game");
+			},
+			progress: async () => {},
+		});
+		return { gap, state, covered };
+	};
+	try {
+		assert.deepEqual(await run(), { gap: true, state: false, covered: false });
+		response = { total_count: 0 };
+		assert.deepEqual(await run(), { gap: false, state: true, covered: true });
+	} finally {
+		globalThis.fetch = originalFetch;
 	}
 });
 

@@ -3842,7 +3842,7 @@ test("recoverServedAttachmentGaps: 33 distinct lookup misses cap out at 32 uniqu
 		lookup_miss: 32,
 		metadata_lookups: 32,
 		recovered: 0,
-		run_cap_deferred: 0,
+		run_cap_deferred: 1,
 		served: 33,
 	});
 	const attempts = emitHarness.protocolMessages.filter(
@@ -3862,6 +3862,16 @@ test("recoverServedAttachmentGaps: 33 distinct lookup misses cap out at 32 uniqu
 		"each lookup miss explicitly re-defers instead of ending silently",
 	);
 	assert.equal(
+		emitHarness.protocolMessages.some((msg) =>
+			(msg.type === "DETAIL_GAP_ATTEMPTED" ||
+				msg.type === "DETAIL_GAP" ||
+				msg.type === "DETAIL_GAP_RECOVERED") &&
+			(msg.gap_id === "gap-miss-32" || msg.lease_id === "lease-miss-32")
+		),
+		false,
+		"the untouched suffix emits no attempt or settlement under its lease",
+	);
+	assert.equal(
 		deferred.every((msg) => msg.last_error?.class === "attachment_lookup_miss"),
 		true,
 	);
@@ -3869,6 +3879,46 @@ test("recoverServedAttachmentGaps: 33 distinct lookup misses cap out at 32 uniqu
 		emitHarness.protocolMessages.some((msg) => msg.type === "PROGRESS"),
 		false,
 	);
+
+	// The host re-serves the untouched suffix under a fresh lease on the next run.
+	const retryHarness = makeRecordingEmit();
+	const nextMessage = makeServedRecoveryMsg({
+		attachments: [16], emailId: "gmmsgid-miss-32", uid: 6032,
+	});
+	const nextGap = makeServedRecoveryGap({
+		gapId: "gap-miss-32", messageId: "gmmsgid-miss-32", partIndex: 1, leaseId: "lease-next-32",
+	});
+	const nextSearch = mock.fn(() => Promise.resolve([6032]));
+	const nextFetch = mock.fn(() => Promise.resolve(nextMessage));
+	const second = await recoverServedAttachmentGaps({ search: nextSearch, fetchOne: nextFetch }, {
+		detailGaps: [nextGap],
+		emitProtocol: retryHarness.emit,
+		emitRecord: async (stream, data) => {
+			assert.equal(stream, "attachments");
+			assert.equal(data.id, "gmmsgid-miss-32:1");
+			await retryHarness.emitRecord(stream, data);
+			return true;
+		},
+		hydrateAttachment: async (_message, attachment) => hydratedResult({
+			...attachment,
+			blob_ref: { blob_id: "blob-miss-32", mime_type: "application/pdf", sha256: "sha-miss-32", size_bytes: 16 },
+			content_sha256: "sha-miss-32", hydration_error: null, hydration_status: "hydrated",
+		}),
+	});
+	assert.equal(second.attempted, 1);
+	assert.equal(second.recovered, 1);
+	assert.equal(second.run_cap_deferred, 0);
+	assert.equal(nextSearch.mock.callCount(), 1);
+	assert.equal(nextFetch.mock.callCount(), 1);
+	assert.deepEqual(retryHarness.events.flatMap((event) => {
+		if (event.kind === "record") return ["record"];
+		if (event.kind !== "message") return [];
+		const message = event.message;
+		if (message.type !== "DETAIL_GAP_ATTEMPTED" && message.type !== "DETAIL_GAP_RECOVERED") return [];
+		assert.equal(message.gap_id, "gap-miss-32");
+		assert.equal(message.lease_id, "lease-next-32");
+		return [message.type];
+	}), ["DETAIL_GAP_ATTEMPTED", "record", "DETAIL_GAP_RECOVERED"]);
 });
 
 test("recoverServedAttachmentGaps: an unclassified plain blob failure remains retryable without changing the run", async () => {

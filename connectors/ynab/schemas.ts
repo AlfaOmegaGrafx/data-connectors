@@ -23,12 +23,13 @@ const TRANSACTION_ID_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(_t)?(_\d{4}-\d{2}-\d{2})?$/;
 // ISO dates (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ)
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_TRANSACTION_DATE_RE =
+	/^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const ISO_DATETIME_RE =
 	/^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 const MONTH_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-function isIsoDatetime(value: string): boolean {
-	const match = ISO_DATETIME_RE.exec(value);
+function hasCalendarDay(match: RegExpExecArray | null): boolean {
 	if (!match) return false;
 	const year = Number(match[1]);
 	const month = Number(match[2]);
@@ -37,6 +38,14 @@ function isIsoDatetime(value: string): boolean {
 	return (
 		day <= (month === 2 && leapYear ? 29 : (MONTH_LENGTHS[month - 1] ?? 0))
 	);
+}
+
+function isIsoDatetime(value: string): boolean {
+	return hasCalendarDay(ISO_DATETIME_RE.exec(value));
+}
+
+function isIsoTransactionDate(value: string): boolean {
+	return hasCalendarDay(ISO_TRANSACTION_DATE_RE.exec(value));
 }
 
 export const budgetsSchema = z.object({
@@ -190,7 +199,9 @@ export const transactionsSchema = z.object({
 	account_id: z.string().regex(UUID_RE, "account_id must be UUID v4"),
 	account_name: z.string().nullable(),
 	account_type: z.string().nullable(),
-	date: z.string().regex(ISO_DATE_RE, "date must be ISO-8601 date"),
+	date: z
+		.string()
+		.refine(isIsoTransactionDate, "date must be a valid ISO-8601 calendar day"),
 	amount: z.number().int(),
 	payee_id: z.string().regex(UUID_RE, "payee_id must be UUID v4").nullable(),
 	payee_name: z.string().nullable(),

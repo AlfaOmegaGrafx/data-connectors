@@ -149,10 +149,10 @@ async function fetchCollection<T extends { id: string; day: string }>(page: Brow
       if (!Array.isArray(payload.data)) return { rows, complete: false };
       let invalidRow = false;
       for (const row of payload.data) {
-        // A row without an identity or a calendar day cannot be placed in the
-        // inventory, so its page cannot prove the inventory complete.
+        // Every row must belong to this API chunk, including the tolerated
+        // end-date boundary. Otherwise the page cannot prove completeness.
         if (!row || typeof row !== "object" || Array.isArray(row) ||
-          typeof row.id !== "string" || !row.id || !isUtcDay(row.day)) {
+          typeof row.id !== "string" || !row.id || !isUtcDay(row.day) || row.day < start || row.day > addDays(end, 1)) {
           invalidRow = true;
           continue;
         }
@@ -399,14 +399,16 @@ export async function collectOuraBrowser(ctx: BrowserCollectContext, cachedAcces
     // than 90 days. A partial range cannot advance STATE, so a fixed cap here
     // would replay the same prefix forever.
     const overlapStart = addDays(today, -MUTABLE_OVERLAP_DAYS);
-    let startDate = requestedSince ?? previous?.next_day ?? initialStartDate(day(endDate));
+    const rawNextDay = previous?.next_day;
+    const savedNextDay = isUtcDay(rawNextDay) ? rawNextDay : undefined;
+    let startDate = requestedSince ?? savedNextDay ?? initialStartDate(day(endDate));
     if (!requestedSince && previous) {
       if (overlapStart < startDate) startDate = overlapStart;
       if (isUtcDay(previous.refresh_from) && previous.refresh_from < startDate)
         startDate = previous.refresh_from;
     }
     if (startDate > endDate) {
-      if (previous && previous.next_day && previous.next_day > endDate &&
+      if (previous && savedNextDay && savedNextDay > endDate &&
         (!requestedSince || previous.requested_since === requestedSince))
         await ctx.emit({ type: "STATE", stream, cursor: previous });
       continue;

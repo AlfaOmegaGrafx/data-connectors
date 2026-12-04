@@ -260,12 +260,43 @@ test("paged incremental requests retain both boundaries and wait for the sync ma
 	assert.equal(query.get("requestSyncToken"), "true");
 });
 
-test("a row without an identity is rejected while a minimal valid contact keeps its membership", async () => {
+test("a malformed member rejects the page instead of being silently dropped", async () => {
 	const transport = makeFetch([
 		jsonResponse({
 			connections: [
-				null,
-				{ resourceName: " ", memberships: [] },
+				{ resourceName: "people/valid-sibling" },
+				{ resourceName: 42 },
+			],
+		}),
+		jsonResponse({
+			connections: [{ resourceName: "people/valid-sibling" }, null],
+		}),
+		jsonResponse({
+			connections: [{ resourceName: " " }],
+		}),
+	]);
+	const client = new GooglePeopleClient({
+		accessToken: "test-token",
+		fetch: transport.fetch,
+	});
+	await assert.rejects(
+		client.listConnectionsPage(),
+		/google_people_invalid_person/,
+	);
+	await assert.rejects(
+		client.listConnectionsPage(),
+		/google_people_invalid_person/,
+	);
+	await assert.rejects(
+		client.listConnectionsPage(),
+		/google_people_invalid_person/,
+	);
+});
+
+test("a minimal valid contact keeps its membership", async () => {
+	const transport = makeFetch([
+		jsonResponse({
+			connections: [
 				{
 					resourceName: " people/fixture ",
 					memberships: [

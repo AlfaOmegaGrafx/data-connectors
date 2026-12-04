@@ -18,6 +18,7 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isMainModule } from "@pdpp/connector-protocol";
 import { connectorDiagnostic } from "../../packages/polyfill-connectors/src/connector-diagnostic.ts";
 import {
 	type EmittedMessage,
@@ -57,7 +58,7 @@ interface TweetsContext {
 	state: StreamState | undefined;
 }
 
-async function runTweetsStream(ctx: TweetsContext): Promise<void> {
+export async function runTweetsStream(ctx: TweetsContext): Promise<void> {
 	const { emit, emitRecord, importDir, state } = ctx;
 	const path = resolveTweetArchivePath(importDir);
 	if (!path) {
@@ -83,8 +84,32 @@ async function runTweetsStream(ctx: TweetsContext): Promise<void> {
 		message: "Reading your tweets",
 	});
 	let itemOrdinal = 0;
+	const iterator = streamJsArchive(path)[Symbol.asyncIterator]();
 	try {
-		for await (const raw of streamJsArchive(path)) {
+		for (;;) {
+			let step: IteratorResult<unknown>;
+			try {
+				step = await iterator.next();
+			} catch (err) {
+				// Only advancing the archive iterator is an archive read failure.
+				// A present-but-malformed archive (not a window.YTD assignment,
+				// truncated, or non-array body) is reported as a missing archive,
+				// matching the prior whole-file parser that returned null for any
+				// non-array body. Delivery errors below propagate unchanged, so a
+				// sink failure is never misreported as a bad archive and no STATE
+				// cursor is emitted after it.
+				await emit({
+					type: "SKIP_RESULT",
+					stream: "tweets",
+					reason: "archive_not_found",
+					message: `Twitter archive tweets data could not be parsed: ${(err as Error).message}`,
+				});
+				return;
+			}
+			if (step.done) {
+				break;
+			}
+			const raw = step.value;
 			itemOrdinal += 1;
 			const tweet = unwrapTweetEntry(raw);
 			const rec = buildTweetRecord(tweet);
@@ -110,17 +135,8 @@ async function runTweetsStream(ctx: TweetsContext): Promise<void> {
 				});
 			}
 		}
-	} catch (err) {
-		// A present-but-malformed archive (not a window.YTD assignment, truncated,
-		// or non-array body) is reported as a missing archive, matching the prior
-		// whole-file parser that returned null for any non-array body.
-		await emit({
-			type: "SKIP_RESULT",
-			stream: "tweets",
-			reason: "archive_not_found",
-			message: `Twitter archive tweets data could not be parsed: ${(err as Error).message}`,
-		});
-		return;
+	} finally {
+		await iterator.return?.(undefined);
 	}
 	await emit({
 		type: "STATE",
@@ -163,7 +179,7 @@ async function emitDmConversation(
 	}
 }
 
-async function runDirectMessagesStream(ctx: DmsContext): Promise<void> {
+export async function runDirectMessagesStream(ctx: DmsContext): Promise<void> {
 	const { emit, emitRecord, importDir, state } = ctx;
 	const path = join(importDir, "data", "direct-messages.js");
 	if (!archiveExists(path)) {
@@ -191,8 +207,27 @@ async function runDirectMessagesStream(ctx: DmsContext): Promise<void> {
 		message: "Reading your direct messages",
 	});
 	let conversationOrdinal = 0;
+	const iterator = streamJsArchive(path)[Symbol.asyncIterator]();
 	try {
-		for await (const rawConvo of streamJsArchive(path)) {
+		for (;;) {
+			let step: IteratorResult<unknown>;
+			try {
+				step = await iterator.next();
+			} catch (err) {
+				// Only advancing the archive iterator is an archive read failure;
+				// delivery errors below propagate unchanged and emit no STATE.
+				await emit({
+					type: "SKIP_RESULT",
+					stream: "direct_messages",
+					reason: "archive_not_found",
+					message: `Twitter archive direct-message data could not be parsed: ${(err as Error).message}`,
+				});
+				return;
+			}
+			if (step.done) {
+				break;
+			}
+			const rawConvo = step.value;
 			conversationOrdinal += 1;
 			await emitDmConversation(rawConvo, cursor, emitRecord);
 			if (conversationOrdinal % 1000 === 0) {
@@ -209,14 +244,8 @@ async function runDirectMessagesStream(ctx: DmsContext): Promise<void> {
 				});
 			}
 		}
-	} catch (err) {
-		await emit({
-			type: "SKIP_RESULT",
-			stream: "direct_messages",
-			reason: "archive_not_found",
-			message: `Twitter archive direct-message data could not be parsed: ${(err as Error).message}`,
-		});
-		return;
+	} finally {
+		await iterator.return?.(undefined);
 	}
 	await emit({
 		type: "STATE",
@@ -225,31 +254,33 @@ async function runDirectMessagesStream(ctx: DmsContext): Promise<void> {
 	});
 }
 
-runConnector({
-	name: "twitter_archive",
-	validateRecord,
-	async collect({ state, requested, emit, emitRecord }) {
-		const importDir =
-			process.env.TWITTER_ARCHIVE_DIR ||
-			join(homedir(), ".pdpp/imports/twitter_archive");
-		const typedState = state as Record<string, StreamState | undefined>;
+if (isMainModule(import.meta.url)) {
+	runConnector({
+		name: "twitter_archive",
+		validateRecord,
+		async collect({ state, requested, emit, emitRecord }) {
+			const importDir =
+				process.env.TWITTER_ARCHIVE_DIR ||
+				join(homedir(), ".pdpp/imports/twitter_archive");
+			const typedState = state as Record<string, StreamState | undefined>;
 
-		if (requested.has("tweets")) {
-			await runTweetsStream({
-				importDir,
-				state: typedState.tweets,
-				emit,
-				emitRecord,
-			});
-		}
+			if (requested.has("tweets")) {
+				await runTweetsStream({
+					importDir,
+					state: typedState.tweets,
+					emit,
+					emitRecord,
+				});
+			}
 
-		if (requested.has("direct_messages")) {
-			await runDirectMessagesStream({
-				importDir,
-				state: typedState.direct_messages,
-				emit,
-				emitRecord,
-			});
-		}
-	},
-});
+			if (requested.has("direct_messages")) {
+				await runDirectMessagesStream({
+					importDir,
+					state: typedState.direct_messages,
+					emit,
+					emitRecord,
+				});
+			}
+		},
+	});
+}

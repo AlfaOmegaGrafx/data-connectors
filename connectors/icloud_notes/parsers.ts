@@ -52,13 +52,15 @@ function isBase64(value: string): boolean {
 }
 
 /** CloudKit timestamps are epoch milliseconds. Returns null for anything
- *  that isn't a non-negative finite number representable by Date. */
+ *  that isn't a non-negative finite number representable as a four-digit UTC year in the note schema. */
 export function epochMsToIso(value: unknown): string | null {
 	if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
 		return null;
 	}
 	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? null : date.toISOString();
+	return Number.isNaN(date.getTime()) || date.getUTCFullYear() > 9999
+		? null
+		: date.toISOString();
 }
 
 // ─── Note-body rich-text decoding ──────────────────────────────────────
