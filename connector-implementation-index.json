@@ -15,7 +15,7 @@
 				},
 				"connector_key": "amazon",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/amazon",
-				"version": "0.2.38",
+				"version": "0.2.39",
 				"display_name": "Amazon",
 				"brand": {
 					"icon": "icon.svg",
@@ -106,6 +106,8 @@
 									"type": ["string", "null"]
 								},
 								"order_total_cents": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_type": "currency_minor_units",
 									"type": ["integer", "null"]
 								},
 								"delivery_status": {
@@ -4091,7 +4093,7 @@
 				},
 				"connector_key": "chase",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/chase",
-				"version": "0.2.32",
+				"version": "0.2.33",
 				"display_name": "Chase",
 				"brand": {
 					"icon": "icon.svg",
@@ -4277,8 +4279,10 @@
 									"x_pdpp_role": "event-time"
 								},
 								"amount": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_currency_field": "currency",
 									"type": "integer",
-									"x_pdpp_type": "currency",
+									"x_pdpp_type": "currency_minor_units",
 									"description": "Signed amount in cents. Negative for debits, positive for credits."
 								},
 								"currency": {
@@ -4421,8 +4425,10 @@
 									"format": "date"
 								},
 								"amount": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_currency_field": "currency",
 									"type": "integer",
-									"x_pdpp_type": "currency",
+									"x_pdpp_type": "currency_minor_units",
 									"description": "Signed amount in cents. Negative for visible debits, positive for visible credits."
 								},
 								"currency": {
@@ -4626,11 +4632,14 @@
 									"description": "QFX DTASOF — when Chase measured the balance."
 								},
 								"ledger_balance_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency_field": "currency",
 									"type": ["integer", "null"],
-									"description": "QFX LEDGERBAL.",
-									"x_pdpp_role": "amount"
+									"description": "QFX LEDGERBAL."
 								},
 								"available_balance_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency_field": "currency",
 									"type": ["integer", "null"],
 									"description": "QFX AVAILBAL."
 								},
@@ -8312,7 +8321,7 @@
 				},
 				"connector_key": "coros-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/coros-browser",
-				"version": "0.1.9",
+				"version": "0.1.10",
 				"display_name": "COROS (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -8482,7 +8491,6 @@
 								"distance_m": {
 									"type": ["number", "null"],
 									"minimum": 0,
-									"x_pdpp_role": "amount",
 									"description": "Distance, in metres; null for an activity without one."
 								},
 								"calories_kcal": {
@@ -8614,7 +8622,6 @@
 									"type": ["number", "null"],
 									"exclusiveMinimum": 0,
 									"exclusiveMaximum": 1000,
-									"x_pdpp_role": "amount",
 									"description": "Average overnight heart rate variability, in milliseconds; null for a night without a reading."
 								},
 								"hrv_normal_low_ms": {
@@ -9947,7 +9954,7 @@
 				},
 				"connector_key": "fitbit",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/fitbit",
-				"version": "0.1.16",
+				"version": "0.1.17",
 				"display_name": "Fitbit",
 				"brand": {
 					"icon": "icon.svg",
@@ -10215,8 +10222,7 @@
 								},
 								"sleep_score": {
 									"type": ["number", "null"],
-									"description": "Fitbit's overall sleep score for the log, 0 to 100, from the export's sleep score file. Null when Fitbit gave the log no score, and when the uploaded files include no sleep score file; the run's coverage diagnostic then names sleep_score in fields_unavailable, when the rest of the sleep files were read in full. Also null when the score, or part of the sleep score file, could not be read; the report then names sleep_score in fields_unreadable.",
-									"x_pdpp_role": "amount"
+									"description": "Fitbit's overall sleep score for the log, 0 to 100, from the export's sleep score file. Null when Fitbit gave the log no score, and when the uploaded files include no sleep score file; the run's coverage diagnostic then names sleep_score in fields_unavailable, when the rest of the sleep files were read in full. Also null when the score, or part of the sleep score file, could not be read; the report then names sleep_score in fields_unreadable."
 								},
 								"asleep_duration_s": {
 									"type": ["number", "null"],
@@ -10311,7 +10317,7 @@
 				},
 				"connector_key": "garmin-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/garmin-browser",
-				"version": "0.1.16",
+				"version": "0.1.17",
 				"display_name": "Garmin (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -10370,7 +10376,6 @@
 								"steps": {
 									"type": ["integer", "null"],
 									"minimum": 0,
-									"x_pdpp_role": "amount",
 									"description": "Steps over the day."
 								},
 								"resting_heart_rate_bpm": {
@@ -10474,7 +10479,6 @@
 									"type": ["integer", "null"],
 									"minimum": 0,
 									"maximum": 86400,
-									"x_pdpp_role": "amount",
 									"description": "Time asleep, in seconds: deep, light and REM sleep together."
 								},
 								"deep_sleep_duration_s": {
@@ -10591,7 +10595,6 @@
 									"type": ["integer", "null"],
 									"exclusiveMinimum": 0,
 									"exclusiveMaximum": 1000,
-									"x_pdpp_role": "amount",
 									"description": "Average overnight heart rate variability, in milliseconds; null for a night with no overnight reading, while the status and seven-day average carry on."
 								},
 								"weekly_average_ms": {
@@ -10670,7 +10673,6 @@
 								"weekly_training_load": {
 									"type": ["number", "null"],
 									"minimum": 0,
-									"x_pdpp_role": "amount",
 									"description": "Training load over the seven days to this one, in Garmin's load units; null where the watch does not report it."
 								},
 								"training_paused": {
@@ -10755,7 +10757,6 @@
 								"distance_m": {
 									"type": ["number", "null"],
 									"minimum": 0,
-									"x_pdpp_role": "amount",
 									"description": "Distance, in metres; null for an activity without one."
 								},
 								"calories_kcal": {
@@ -15462,7 +15463,7 @@
 				},
 				"connector_key": "heb",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/heb",
-				"version": "0.6.39",
+				"version": "0.6.40",
 				"display_name": "H-E-B",
 				"brand": {
 					"icon": "icon.svg",
@@ -15581,6 +15582,9 @@
 									"type": ["string", "null"]
 								},
 								"total_cents": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"item_count": {
@@ -15719,6 +15723,8 @@
 									"type": ["string", "null"]
 								},
 								"line_total_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"order_date": {
@@ -20269,7 +20275,7 @@
 				},
 				"connector_key": "oura",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/oura",
-				"version": "0.1.34",
+				"version": "0.1.35",
 				"display_name": "Oura",
 				"brand": {
 					"icon": "icon.svg",
@@ -20386,8 +20392,7 @@
 									"type": ["number", "null"]
 								},
 								"sleep_score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"daily_sleep_id": {
 									"type": ["string", "null"]
@@ -20459,8 +20464,7 @@
 									"x_pdpp_role": "event-time"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"timestamp": {
 									"type": ["string", "null"],
@@ -20520,8 +20524,7 @@
 									"x_pdpp_role": "event-time"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"timestamp": {
 									"type": ["string", "null"],
@@ -20609,7 +20612,7 @@
 				},
 				"connector_key": "oura-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/oura-browser",
-				"version": "0.1.60",
+				"version": "0.1.61",
 				"display_name": "Oura (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -20709,8 +20712,7 @@
 									"type": ["number", "null"]
 								},
 								"sleep_score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"daily_sleep_id": {
 									"type": ["string", "null"]
@@ -20782,8 +20784,7 @@
 									"x_pdpp_role": "event-time"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"timestamp": {
 									"type": ["string", "null"],
@@ -20843,8 +20844,7 @@
 									"x_pdpp_role": "event-time"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"timestamp": {
 									"type": ["string", "null"],
@@ -21347,7 +21347,7 @@
 				},
 				"connector_key": "polar-flow",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/polar-flow",
-				"version": "0.1.9",
+				"version": "0.1.10",
 				"display_name": "Polar Flow",
 				"brand": {
 					"icon": "icon.svg",
@@ -21604,7 +21604,6 @@
 								"distance_m": {
 									"type": ["number", "null"],
 									"minimum": 0,
-									"x_pdpp_role": "amount",
 									"description": "Distance, in metres; null for a session without one."
 								},
 								"calories_kcal": {
@@ -21764,7 +21763,6 @@
 								"steps": {
 									"type": ["integer", "null"],
 									"minimum": 0,
-									"x_pdpp_role": "amount",
 									"description": "Steps over the day."
 								},
 								"active_time_min": {
@@ -21939,7 +21937,6 @@
 									"type": "integer",
 									"minimum": 0,
 									"maximum": 172800,
-									"x_pdpp_role": "amount",
 									"description": "From the start to the end of the night, in seconds."
 								},
 								"sleep_score": {
@@ -22036,7 +22033,6 @@
 									"type": ["integer", "null"],
 									"minimum": 1,
 									"maximum": 6,
-									"x_pdpp_role": "amount",
 									"description": "Nightly Recharge status on Polar's 1 (very poor) to 6 (very good) scale."
 								},
 								"ans_charge": {
@@ -22472,7 +22468,7 @@
 				},
 				"connector_key": "reddit",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/reddit",
-				"version": "0.4.16",
+				"version": "0.4.17",
 				"display_name": "Reddit",
 				"brand": {
 					"icon": "icon.svg",
@@ -22643,8 +22639,7 @@
 									"type": "string"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"num_comments": {
 									"type": ["integer", "null"]
@@ -22770,8 +22765,7 @@
 									"type": "string"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"gilded": {
 									"type": ["integer", "null"]
@@ -22969,8 +22963,7 @@
 									"type": "string"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"num_comments": {
 									"type": ["integer", "null"]
@@ -23094,8 +23087,7 @@
 									"type": "string"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"num_comments": {
 									"type": ["integer", "null"]
@@ -23219,8 +23211,7 @@
 									"type": "string"
 								},
 								"score": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"num_comments": {
 									"type": ["integer", "null"]
@@ -23272,7 +23263,7 @@
 				},
 				"connector_key": "shopify",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/shopify",
-				"version": "0.2.47",
+				"version": "0.2.48",
 				"display_name": "Shopify Shop",
 				"brand": {
 					"icon": "icon.svg",
@@ -23335,6 +23326,9 @@
 									"type": ["string", "null"]
 								},
 								"total_cents": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency_field": "currency",
 									"type": ["integer", "null"]
 								},
 								"currency": {
@@ -23720,7 +23714,7 @@
 				},
 				"connector_key": "slack",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/slack",
-				"version": "0.7.4",
+				"version": "0.7.5",
 				"display_name": "Slack",
 				"brand": {
 					"icon": "icon.svg",
@@ -25124,8 +25118,7 @@
 									"format": "date-time"
 								},
 								"unread_count": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"unread_count_display": {
 									"type": ["integer", "null"]
@@ -28752,7 +28745,7 @@
 				},
 				"connector_key": "uber",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/uber",
-				"version": "1.0.38",
+				"version": "1.0.39",
 				"display_name": "Uber",
 				"brand": {
 					"icon": "icon.svg",
@@ -28825,8 +28818,7 @@
 									"type": ["string", "null"]
 								},
 								"fare_total_cents": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"type": ["integer", "null"]
 								},
 								"distance_meters": {
 									"type": ["number", "null"]
@@ -28899,6 +28891,8 @@
 									"type": ["string", "null"]
 								},
 								"fare_total_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency_field": "currency",
 									"type": ["integer", "null"],
 									"x_pdpp_role": "amount"
 								},
@@ -28971,7 +28965,7 @@
 				},
 				"connector_key": "usaa",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/usaa",
-				"version": "0.2.32",
+				"version": "0.2.33",
 				"display_name": "USAA",
 				"brand": {
 					"icon": "icon.svg",
@@ -29106,10 +29100,13 @@
 									"x_pdpp_role": "event-time"
 								},
 								"balance_cents": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
+									"type": ["integer", "null"]
 								},
 								"available_balance_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								}
 							},
@@ -29177,6 +29174,9 @@
 									"x_pdpp_role": "event-time"
 								},
 								"amount": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency_field": "currency",
 									"type": "integer"
 								},
 								"currency": {
@@ -29196,6 +29196,8 @@
 									"type": ["string", "null"]
 								},
 								"balance_after_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency_field": "currency",
 									"type": ["integer", "null"]
 								},
 								"source": {
@@ -29449,6 +29451,8 @@
 									"x_pdpp_role": "primary-title"
 								},
 								"credit_limit_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"annual_percent_rate": {
@@ -29514,13 +29518,18 @@
 									"x_pdpp_role": "event-time"
 								},
 								"current_balance_cents": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "amount"
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
+									"type": ["integer", "null"]
 								},
 								"available_credit_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"cash_rewards_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"billing_status": {
@@ -30836,7 +30845,7 @@
 				},
 				"connector_key": "wholefoods",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/wholefoods",
-				"version": "0.3.55",
+				"version": "0.3.56",
 				"display_name": "Whole Foods",
 				"brand": {
 					"icon": "icon.svg",
@@ -30935,6 +30944,9 @@
 									"type": ["string", "null"]
 								},
 								"total_cents": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"item_count": {
@@ -31006,6 +31018,8 @@
 									"type": ["number", "null"]
 								},
 								"unit_price_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								},
 								"quantity_unit": {
@@ -31015,6 +31029,8 @@
 									"type": ["string", "null"]
 								},
 								"line_total_cents": {
+									"x_pdpp_type": "currency_minor_units",
+									"x_pdpp_currency": "USD",
 									"type": ["integer", "null"]
 								}
 							},
@@ -32806,7 +32822,7 @@
 				},
 				"connector_key": "ynab",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/ynab",
-				"version": "0.3.33",
+				"version": "0.3.34",
 				"display_name": "YNAB",
 				"brand": {
 					"icon": "icon.svg",
@@ -33137,8 +33153,7 @@
 									"x_pdpp_role": "event-time"
 								},
 								"balance": {
-									"type": "integer",
-									"x_pdpp_role": "amount"
+									"type": "integer"
 								},
 								"cleared_balance": {
 									"type": "integer"
@@ -33505,6 +33520,8 @@
 									"x_pdpp_role": "event-time"
 								},
 								"amount": {
+									"x_pdpp_role": "amount",
+									"x_pdpp_type": "currency_milliunits",
 									"type": "integer"
 								},
 								"payee_id": {
