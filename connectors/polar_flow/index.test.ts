@@ -566,6 +566,31 @@ test("localDay reads the owner's UTC offset", () => {
 	assert.equal(localDay(new Date("2026-11-05T23:59:00Z"), null), "2026-11-05");
 });
 
+test("localDay ignores UTC offsets with out-of-range components", () => {
+	const now = new Date("2026-11-05T22:30:00Z");
+	for (const value of ["+05:99", "+99:00", "+14:60", "-99:00", null]) {
+		assert.equal(localDay(now, value), "2026-11-05", String(value));
+	}
+	assert.equal(localDay(now, "+02:00"), "2026-11-06");
+	assert.equal(localDay(now, "+14:00"), "2026-11-06");
+	assert.equal(localDay(now, "+00:00"), "2026-11-05");
+	assert.equal(localDay(now, "-05:00"), "2026-11-05");
+});
+
+test("an offset beyond +14:00 falls back to UTC", () => {
+	const noon = new Date("2026-01-01T12:00:00Z");
+	assert.equal(localDay(noon, "+15:00"), "2026-01-01");
+	assert.equal(localDay(noon, "+14:01"), "2026-01-01");
+	assert.equal(localDay(noon, "+14:00"), "2026-01-02");
+	const morning = new Date("2026-01-01T11:59:00Z");
+	assert.equal(localDay(morning, "-12:01"), "2026-01-01");
+	assert.equal(localDay(morning, "-12:00"), "2025-12-31");
+	assert.equal(
+		localDay(new Date("2026-01-01T18:30:00Z"), "+05:45"),
+		"2026-01-02",
+	);
+});
+
 test("a first run reads initialDays up to today", () => {
 	const p = planDays({}, "2026-11-05", {}, false, PLAN);
 	assert.deepEqual(p, {

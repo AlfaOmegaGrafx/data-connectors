@@ -995,6 +995,81 @@ test("live shape (before any collection): total 1 without a list key reads as no
 	assert.deepEqual(coverage.required_keys, []);
 });
 
+test("collection_list: a terminal page with no new collections and no total is incomplete, not complete", async () => {
+	const rows = COLLECTIONS.collectionList as Json[];
+	for (const terminal of [rows, []]) {
+		const { page } = fakePage((call) => {
+			if (call.path !== "/api/user/collection_list/")
+				return standardAnswer(call);
+			return ok({
+				...COLLECTIONS,
+				total: undefined,
+				collectionList: call.params.cursor === "0" ? rows : terminal,
+				hasMore: call.params.cursor === "0",
+				cursor: "c1",
+			});
+		});
+		const h = harness(BOTH, page);
+		await collectTikTok(h.ctx, noDelay);
+		assert.deepEqual(
+			h.failures.map((f) => f.stream),
+			BOTH,
+		);
+		for (const failure of h.failures)
+			assert.match(failure.message, /^tiktok_list_incomplete: /);
+		assert.equal(typeIndex(h, "STATE"), -1);
+	}
+});
+
+test("collection_list: single-page, new-id terminal, counted duplicate terminal, and empty first pages complete", async () => {
+	const rows = COLLECTIONS.collectionList as Json[];
+	const cases: Array<(call: Call) => Json> = [
+		// Single page [A, B], hasMore false, total null.
+		() => ({
+			...COLLECTIONS,
+			total: undefined,
+			collectionList: rows,
+			hasMore: false,
+		}),
+		// Multi-page ending with a page of new ids.
+		(call) => ({
+			...COLLECTIONS,
+			total: undefined,
+			collectionList:
+				call.params.cursor === "0" ? [rows[0]] : [rows[1]],
+			hasMore: call.params.cursor === "0",
+			cursor: "c1",
+		}),
+		// Duplicate terminal page with total 2.
+		(call) => ({
+			...COLLECTIONS,
+			total: 2,
+			collectionList: rows,
+			hasMore: call.params.cursor === "0",
+			cursor: "c1",
+		}),
+		// First page with no collections.
+		() => ({
+			...COLLECTIONS,
+			total: undefined,
+			collectionList: [],
+			hasMore: false,
+		}),
+		// Documented pre-collection response.
+		() => ({ ...COLLECTIONS, collectionList: undefined, total: 1 }),
+	];
+	for (const collectionPage of cases) {
+		const { page } = fakePage((call) =>
+			call.path === "/api/user/collection_list/"
+				? ok(collectionPage(call))
+				: standardAnswer(call),
+		);
+		const h = harness(BOTH, page);
+		await collectTikTok(h.ctx, noDelay);
+		assert.deepEqual(h.failures, []);
+	}
+});
+
 test("review 2 #5: a plain-text 503 (or any non-JSON body) is a challenge, not a retryable server error", async () => {
 	for (const status of [503, 500, 200, 429]) {
 		const { calls, page } = fakePage((call) =>
@@ -2850,5 +2925,49 @@ test("collection counts distinguish proven zero, a large exact count, and unknow
 	assert.equal(
 		collectionItemCount({ ...collection, total: "9007199254740992" }),
 		null,
+	);
+});
+
+test("an out-of-range Unix time is null, not a throw, and fails the record shape", () => {
+	assert.equal(secondsToInstant(1e15), null);
+	assert.equal(secondsToInstant(Number.NaN), null);
+	assert.equal(secondsToInstant(86_400), "1970-01-02T00:00:00.000Z");
+	const record = buildVideoRecord(
+		{ id: "90001", createTime: 1e15 },
+		newTextNotes(),
+	);
+	assert.equal(record.created_at, null);
+	assert.equal(validateRecord("videos", record).ok, false);
+});
+
+test("an item whose time is out of range is counted unreadable and never emitted", () => {
+	const page = parseItemPage({
+		hasMore: true,
+		cursor: "1767225600000",
+		total: 2,
+		itemList: [
+			{ id: "90001", createTime: 1e15 },
+			{ id: "90002", createTime: 1_767_225_600 },
+		],
+	});
+	assert.ok(page);
+	assert.deepEqual(
+		page.items.map((item) => item.id),
+		["90002"],
+	);
+	assert.equal(page.unreadable, 1);
+	assert.ok(page.failed.includes("createTime"), page.failed.join(","));
+});
+
+test("an avatar URL carrying credentials is dropped; a plain https one is kept", () => {
+	const avatarUrl = (avatar_url: string) =>
+		parseAccount({
+			data: { user_id_str: "100007", sec_user_id: "synthetic", avatar_url },
+		})?.avatarUrl;
+	assert.equal(avatarUrl("https://user:pass@example.com/a.png"), null);
+	assert.equal(avatarUrl("https://user@example.com/a.png"), null);
+	assert.equal(
+		avatarUrl("https://example.com/a.png"),
+		"https://example.com/a.png",
 	);
 });

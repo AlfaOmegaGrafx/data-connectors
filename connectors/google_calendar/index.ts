@@ -90,6 +90,7 @@ const httpGovernor = createConnectorHttpGovernor({
 interface EventsCalendarState {
 	readonly fingerprints?: Record<string, string>;
 	readonly sync_token?: string;
+	readonly next_page_token?: string;
 }
 
 interface GoogleCalendarState {
@@ -154,6 +155,7 @@ const EVENT_FINGERPRINT_EXCLUDE = ["updated"] as const;
 interface EventsSyncResult {
 	readonly fullResync: boolean;
 	readonly nextSyncToken: string | null;
+	readonly nextPageToken: string | undefined;
 	readonly truncated: boolean;
 }
 
@@ -165,6 +167,8 @@ interface EventsSyncResult {
  * syncToken is sent, so factoring the loop out keeps each call site's own
  * cognitive complexity within the lint ceiling.
  */
+class SavedCalendarPageRejected extends Error {}
+
 async function pageThroughEvents(args: {
 	readonly calendarId: string;
 	readonly client: CalendarClientLike;
@@ -172,18 +176,24 @@ async function pageThroughEvents(args: {
 	readonly cursor: FingerprintCursor;
 	readonly maxPages: number;
 	readonly syncToken: string | undefined;
-}): Promise<{ nextSyncToken: string | null; truncated: boolean }> {
+	readonly startPageToken?: string | undefined;
+}): Promise<Omit<EventsSyncResult, "fullResync">> {
 	const { calendarId, client, ctx, cursor, maxPages, syncToken } = args;
-	let pageToken: string | undefined;
+	let pageToken = args.startPageToken;
 	let nextSyncToken: string | null = null;
 	const walk = await walkPagesWithCeiling({
 		maxPages,
 		fetchPage: async (pageNumber) => {
 			const page = await httpGovernor.request(
 				() =>
-					client.listEventsPage(calendarId, {
+					Promise.resolve().then(() => client.listEventsPage(calendarId, {
 						...(syncToken ? { syncToken } : {}),
 						...(pageToken ? { pageToken } : {}),
+					})).catch((error: unknown) => {
+						if (pageNumber === 1 && args.startPageToken && error instanceof CalendarApiError && error.status === 400) {
+							throw new SavedCalendarPageRejected("Google Calendar rejected the saved page position", { cause: error });
+						}
+						throw error;
 					}),
 				(value) => ({ status: 200, value }),
 			);
@@ -207,6 +217,7 @@ async function pageThroughEvents(args: {
 	});
 	return {
 		nextSyncToken: walk.truncated ? (syncToken ?? null) : nextSyncToken,
+		nextPageToken: walk.truncated ? pageToken : undefined,
 		truncated: walk.truncated,
 	};
 }
@@ -218,6 +229,7 @@ async function syncCalendarEvents(args: {
 	readonly cursor: FingerprintCursor;
 	readonly maxPages: number;
 	readonly priorSyncToken: string | undefined;
+	readonly priorPageToken: string | undefined;
 }): Promise<EventsSyncResult> {
 	const { calendarId, client, ctx, cursor, maxPages, priorSyncToken } = args;
 	try {
@@ -228,17 +240,17 @@ async function syncCalendarEvents(args: {
 			cursor,
 			maxPages,
 			syncToken: priorSyncToken,
+			startPageToken: args.priorPageToken,
 		});
 		return { fullResync: false, ...result };
 	} catch (error) {
-		if (!isSyncTokenExpired(error)) {
+		const original = error instanceof Error && "originalCause" in error ? error.originalCause : error;
+		if (!isSyncTokenExpired(error) && !(original instanceof SavedCalendarPageRejected)) {
 			throw error;
 		}
-		// Expired-token full-resync: discard the syncToken and prior
-		// fingerprints, re-list from scratch. This connector treats the
-		// discarded cursor as a fresh full scan, so dropUnseenIds() below (in the
-		// caller) is safe — a partial-scan cursor must not prune; a full resync
-		// may.
+		// Expired-token full-resync: discard the saved page and sync tokens. Keep prior
+		// fingerprints while re-listing to avoid emitting duplicates. The caller
+		// drops unseen IDs only if this fresh listing was not truncated.
 		const result = await pageThroughEvents({
 			calendarId,
 			client,
@@ -281,6 +293,7 @@ async function persistCalendarEventsResult(args: {
 	}
 	nextEventsState[calendarId] = {
 		...(result.nextSyncToken ? { sync_token: result.nextSyncToken } : {}),
+		...(result.nextPageToken ? { next_page_token: result.nextPageToken } : {}),
 		fingerprints: cursor.toState(),
 	};
 	return !result.truncated;
@@ -388,6 +401,7 @@ export async function collectGoogleCalendar(
 			cursor: eventsCursor,
 			maxPages: maxPagesPerCalendar,
 			priorSyncToken: priorCalendarState?.sync_token,
+			priorPageToken: priorCalendarState?.next_page_token,
 		}).catch((error: unknown) => {
 			const cause =
 				error instanceof Error && "originalCause" in error

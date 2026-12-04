@@ -53,6 +53,27 @@ export function parseIcsDate(
 		return null;
 	}
 	if (isDateOnly) {
+		if (!/^\d{8}$/.test(raw)) return null;
+		const year = Number(raw.slice(0, 4));
+		const month = Number(raw.slice(4, 6));
+		const day = Number(raw.slice(6, 8));
+		const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+		const monthDays = [
+			31,
+			leap ? 29 : 28,
+			31,
+			30,
+			31,
+			30,
+			31,
+			31,
+			30,
+			31,
+			30,
+			31,
+		];
+		if (month < 1 || month > 12 || day < 1 || day > monthDays[month - 1]!)
+			return null;
 		return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}T00:00:00Z`;
 	}
 	if (ICAL_DATETIME_UTC_RE.test(raw)) {
@@ -162,10 +183,18 @@ export function applyIcsProperty(event: IcsEvent, line: IcsLine): void {
 			return;
 		case "DTSTART":
 			event.start = parseIcsDate(line.value, line.isDateOnly);
+			event.start_tzid =
+				line.isDateOnly || ICAL_DATETIME_UTC_RE.test(line.value)
+					? null
+					: line.params.TZID || null;
 			event.all_day = line.isDateOnly;
 			return;
 		case "DTEND":
 			event.end = parseIcsDate(line.value, line.isDateOnly);
+			event.end_tzid =
+				line.isDateOnly || ICAL_DATETIME_UTC_RE.test(line.value)
+					? null
+					: line.params.TZID || null;
 			return;
 		case "ORGANIZER":
 			applyOrganizer(event, line.value);
@@ -242,7 +271,9 @@ export function buildEventRecord(
 		description: event.description ?? null,
 		location: event.location ?? null,
 		start: event.start,
+		start_tzid: event.start_tzid ?? null,
 		end: event.end ?? null,
+		end_tzid: event.end_tzid ?? null,
 		all_day: !!event.all_day,
 		organizer_email: event.organizer_email ?? null,
 		attendees: event.attendees,

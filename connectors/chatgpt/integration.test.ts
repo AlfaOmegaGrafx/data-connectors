@@ -10983,6 +10983,96 @@ test("runSharedConversationsStream: paginates shared conversations and emits STA
 	assert.equal(coverage.covered, 101);
 });
 
+async function assertRepeatedSharesPageIsIncomplete(
+	second: (firstPage: Record<string, unknown>[]) => Record<string, unknown>[],
+): Promise<void> {
+	const firstPageItems = Array.from({ length: 100 }, (_, idx) => ({
+		share_id: `s-${idx}`,
+		conversation_id: `c-${idx}`,
+		title: `Share ${idx}`,
+		create_time: 1_700_000_000 + idx,
+	}));
+	{
+		const { deps, emitted, messages } = makeHarness({
+			fetchQueue: [
+				{ status: 200, json: { items: firstPageItems } },
+				{ status: 200, json: { items: second(firstPageItems) } },
+			],
+			requested: ["shared_conversations"],
+		});
+
+		await runSharedConversationsStream(deps);
+
+		assert.equal(
+			emitted.filter((r) => r.stream === "shared_conversations").length,
+			100,
+		);
+		assert.equal(sharedConversationsCoverage(messages), undefined);
+		assert.equal(
+			messages.filter(
+				(m) => m.type === "STATE" && m.stream === "shared_conversations",
+			).length,
+			0,
+		);
+		const skip = messages.find(
+			(m): m is Extract<EmittedMessage, { type: "SKIP_RESULT" }> =>
+				m.type === "SKIP_RESULT" && m.stream === "shared_conversations",
+		);
+		assert.equal(skip?.reason, "shared_conversations_page_repeated");
+	}
+}
+
+test("runSharedConversationsStream: a short page that only repeats shares already read is not a complete scan", async () => {
+	await assertRepeatedSharesPageIsIncomplete((first) => first.slice(70));
+});
+
+test("runSharedConversationsStream: a full page that only repeats shares already read is not a complete scan", async () => {
+	await assertRepeatedSharesPageIsIncomplete((first) => [
+		...first.slice(90),
+		...first.slice(0, 90),
+	]);
+});
+
+test("runSharedConversationsStream: a short last page that overlaps the previous one still completes", async () => {
+	const firstPageItems = Array.from({ length: 100 }, (_, idx) => ({
+		share_id: `s-${idx}`,
+		conversation_id: `c-${idx}`,
+		title: `Share ${idx}`,
+		create_time: 1_700_000_000 + idx,
+	}));
+	const { deps, emitted, messages } = makeHarness({
+		fetchQueue: [
+			{ status: 200, json: { items: firstPageItems } },
+			{
+				status: 200,
+				json: {
+					items: [
+						firstPageItems[99],
+						{
+							share_id: "s-100",
+							conversation_id: "c-100",
+							title: "New share",
+							create_time: 1_700_000_100,
+						},
+					],
+				},
+			},
+		],
+		requested: ["shared_conversations"],
+	});
+
+	await runSharedConversationsStream(deps);
+
+	assert.equal(
+		emitted.filter((r) => r.stream === "shared_conversations").length,
+		101,
+	);
+	const coverage = sharedConversationsCoverage(messages);
+	assert.ok(coverage);
+	assert.equal(coverage.considered, 101);
+	assert.equal(coverage.covered, 101);
+});
+
 test("runSharedConversationsStream: hitting the PAGINATION_SAFETY_LIMIT with more full pages remaining is truncation — no coverage, no STATE, no fingerprint pruning", async () => {
 	// 51 full (100-item) pages so offset crosses the 5000-item safety cap while
 	// every page is still full — unambiguous proof there was more to list.
@@ -11543,6 +11633,75 @@ test("runSharedConversationsStream: a deleted share is pruned so it does not blo
 		"the re-shared conversation re-emits after having been pruned",
 	);
 	assert.equal(shares[0]?.data.id, "s-1");
+});
+
+test("a shared link row without an id does not prune known shares", async () => {
+	const shareA = {
+		share_id: "share-a",
+		conversation_id: "conversation-a",
+		title: "Share A",
+		create_time: 1_700_000_000,
+	};
+	const first = makeHarness({
+		fetchQueue: [{ status: 200, json: { items: [shareA] } }],
+		requested: ["shared_conversations"],
+	});
+	await runSharedConversationsStream(first.deps, {});
+	const priorCursor = lastStateCursor(first.messages, "shared_conversations");
+
+	const malformed = makeHarness({
+		fetchQueue: [
+			{
+				status: 200,
+				json: {
+					items: [
+						{
+							conversation_id: "conversation-a",
+							title: "Share A",
+							create_time: 1_700_000_000,
+						},
+					],
+				},
+			},
+		],
+		requested: ["shared_conversations"],
+	});
+	await runSharedConversationsStream(malformed.deps, {
+		shared_conversations: priorCursor,
+	});
+	const malformedCursor = lastStateCursor(
+		malformed.messages,
+		"shared_conversations",
+	);
+	assert.ok(
+		"share-a" in (malformedCursor.fingerprints as Record<string, unknown>),
+		"a malformed row leaves earlier share fingerprints in saved state",
+	);
+	const malformedCoverage = sharedConversationsCoverage(malformed.messages);
+	assert.ok(malformedCoverage);
+	const covered = malformedCoverage.covered;
+	const considered = malformedCoverage.considered;
+	assert.ok(typeof covered === "number" && typeof considered === "number");
+	assert.ok(
+		covered < considered,
+		"a malformed row must not claim full coverage",
+	);
+
+	const cleanEmpty = makeHarness({
+		fetchQueue: [{ status: 200, json: { items: [] } }],
+		requested: ["shared_conversations"],
+	});
+	await runSharedConversationsStream(cleanEmpty.deps, {
+		shared_conversations: priorCursor,
+	});
+	const emptyCursor = lastStateCursor(
+		cleanEmpty.messages,
+		"shared_conversations",
+	);
+	assert.ok(
+		!("share-a" in (emptyCursor.fingerprints as Record<string, unknown>)),
+		"a clean empty scan still prunes the missing share",
+	);
 });
 
 // ─── Cold-state preflight source-pressure classifier ─────────────────────

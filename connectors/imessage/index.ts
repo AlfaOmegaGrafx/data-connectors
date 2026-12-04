@@ -220,7 +220,7 @@ function resolveSafeAttachmentPath(
 	return { ok: true, path: realCandidate };
 }
 
-function appleDateToIso(raw: number | null | undefined): string | null {
+export function appleDateToIso(raw: number | null | undefined): string | null {
 	if (!raw) {
 		return null;
 	}
@@ -230,7 +230,8 @@ function appleDateToIso(raw: number | null | undefined): string | null {
 		return null;
 	}
 	const sec = n > APPLE_NANOS_THRESHOLD ? n / APPLE_NANOS_DIVISOR : n;
-	return new Date((APPLE_EPOCH_SEC + sec) * MS_PER_SEC).toISOString();
+	const date = new Date((APPLE_EPOCH_SEC + sec) * MS_PER_SEC);
+	return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 // Returns true when `table` exists in the opened database. chat.db's schema
@@ -356,6 +357,8 @@ async function emitMessageRows({
 	let latestApple = since;
 	let itemOrdinal = 0;
 	let skippedNullDate = 0;
+	let emitted = 0;
+	let lastProgress = -1;
 	for (const r of rows) {
 		itemOrdinal += 1;
 		const isoDate = appleDateToIso(r.date);
@@ -381,6 +384,7 @@ async function emitMessageRows({
 			date_read: appleDateToIso(r.date_read),
 			has_attachments: Boolean(r.cache_has_attachments),
 		});
+		emitted += 1;
 		if (r.date && Number(r.date) > latestApple) {
 			latestApple = Number(r.date);
 		}
@@ -391,10 +395,14 @@ async function emitMessageRows({
 				stream: "messages",
 				item: itemOrdinal,
 			});
-			await progress(`Imported ${itemOrdinal} messages`, {
+			lastProgress = emitted;
+			await progress(`Imported ${emitted} messages`, {
 				stream: "messages",
 			});
 		}
+	}
+	if (itemOrdinal > 0 && lastProgress !== emitted) {
+		await progress(`Imported ${emitted} messages`, { stream: "messages" });
 	}
 	if (skippedNullDate > 0) {
 		await emit({

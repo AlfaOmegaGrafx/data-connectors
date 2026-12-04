@@ -379,8 +379,15 @@ export async function fetchAllFriends(
 	ownerId: string,
 	progress: VenmoProgress,
 	delay: (ms: number) => Promise<void> = politeDelay,
-): Promise<{ friends: VenmoUser[]; truncated: boolean }> {
+): Promise<{
+	friends: VenmoUser[];
+	truncated: boolean;
+	no_progress: boolean;
+}> {
 	const all: VenmoUser[] = [];
+	const seenIds = new Set<string>();
+	const seenPages = new Set<string>();
+	let noProgress = false;
 	let offset = 0;
 	const walk = await walkPagesWithCeiling({
 		maxPages: MAX_FRIENDS_PAGES,
@@ -397,7 +404,12 @@ export async function fetchAllFriends(
 			});
 			assertVenmoOk(status, body, "/users/{id}/friends");
 			const batch = parseVenmoInventory<VenmoUser>(body, "/users/{id}/friends");
-			all.push(...batch);
+			for (const friend of batch) {
+				if (!seenIds.has(friend.id)) {
+					seenIds.add(friend.id);
+					all.push(friend);
+				}
+			}
 			await progress("Fetched Venmo friends page", {
 				stream: "friends",
 				phase: "page",
@@ -410,12 +422,23 @@ export async function fetchAllFriends(
 			if (batch.length === 0) {
 				return false;
 			}
+			// A page whose id set (in any order) was already returned means the
+			// provider repeated an earlier page; advancing would only burn the
+			// page budget. A different page made only of seen ids is an
+			// overlap, so keep walking. Returning false stops the walk without
+			// the ceiling flag, so carry the incomplete result out as no_progress.
+			const pageKey = JSON.stringify([...new Set(batch.map((friend) => friend.id))].sort());
+			if (seenPages.has(pageKey)) {
+				noProgress = true;
+				return false;
+			}
+			seenPages.add(pageKey);
 			offset += batch.length;
 			await delay(PAGE_DELAY_MS);
 			return true;
 		},
 	});
-	return { friends: all, truncated: walk.truncated };
+	return { friends: all, truncated: walk.truncated, no_progress: noProgress };
 }
 
 export async function fetchTransactionsPage(
@@ -949,7 +972,7 @@ async function collectFriends(
 	delay: (ms: number) => Promise<void>,
 ): Promise<void> {
 	const { emit, emitRecord } = ctx;
-	const { friends, truncated } = await fetchAllFriends(
+	const { friends, truncated, no_progress } = await fetchAllFriends(
 		fetchPath,
 		ownerId,
 		progress,
@@ -981,7 +1004,8 @@ async function collectFriends(
 			{ retryable: true },
 		);
 	}
-	if (!truncated && !rejected) {
+	const incomplete = truncated || no_progress;
+	if (!incomplete && !rejected) {
 		cursor.dropUnseenIds();
 	}
 	const priorCursor = ctx.state.friends;
@@ -992,7 +1016,7 @@ async function collectFriends(
 			? (priorCursor as { fingerprints?: unknown }).fingerprints
 			: undefined;
 	const fingerprints =
-		(truncated || rejected) &&
+		(incomplete || rejected) &&
 		priorFingerprints &&
 		typeof priorFingerprints === "object" &&
 		!Array.isArray(priorFingerprints)
@@ -1005,6 +1029,13 @@ async function collectFriends(
 			`Venmo friends stopped at the ${MAX_FRIENDS_PAGES}-page limit with unread history`,
 			{ retryable: false },
 		);
+	} else if (no_progress) {
+		await reportVenmoStreamFailure(
+			ctx,
+			"friends",
+			"Venmo friends repeated an earlier page, so the friends list is incomplete; retry this inventory",
+			{ retryable: true },
+		);
 	}
 	await emit({ type: "STATE", stream: "friends", cursor: { fingerprints } });
 	await emit(
@@ -1013,7 +1044,7 @@ async function collectFriends(
 			stateStream: "friends",
 			requiredKeys: [],
 			hydratedKeys: [],
-			considered: friends.length + (truncated ? 1 : 0),
+			considered: friends.length + (incomplete ? 1 : 0),
 			covered,
 		}),
 	);
