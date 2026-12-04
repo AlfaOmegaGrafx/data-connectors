@@ -241,7 +241,7 @@
 					},
 					"balance_after_cents": {
 						"x_pdpp_type": "currency_minor_units",
-						"x_pdpp_currency": "USD",
+						"x_pdpp_currency_field": "currency",
 						"type": ["integer", "null"]
 					},
 					"source": {

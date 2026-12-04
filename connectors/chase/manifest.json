@@ -196,7 +196,7 @@
 					},
 					"amount": {
 						"x_pdpp_role": "amount",
-						"x_pdpp_currency": "USD",
+						"x_pdpp_currency_field": "currency",
 						"type": "integer",
 						"x_pdpp_type": "currency_minor_units",
 						"description": "Signed amount in cents. Negative for debits, positive for credits."
@@ -335,7 +335,7 @@
 					},
 					"amount": {
 						"x_pdpp_role": "amount",
-						"x_pdpp_currency": "USD",
+						"x_pdpp_currency_field": "currency",
 						"type": "integer",
 						"x_pdpp_type": "currency_minor_units",
 						"description": "Signed amount in cents. Negative for visible debits, positive for visible credits."
@@ -542,13 +542,13 @@
 					},
 					"ledger_balance_cents": {
 						"x_pdpp_type": "currency_minor_units",
-						"x_pdpp_currency": "USD",
+						"x_pdpp_currency_field": "currency",
 						"type": ["integer", "null"],
 						"description": "QFX LEDGERBAL."
 					},
 					"available_balance_cents": {
 						"x_pdpp_type": "currency_minor_units",
-						"x_pdpp_currency": "USD",
+						"x_pdpp_currency_field": "currency",
 						"type": ["integer", "null"],
 						"description": "QFX AVAILBAL."
 					},
