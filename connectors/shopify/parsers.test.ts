@@ -125,6 +125,31 @@ test("parseDomOrderCards preserves ISO cents split inside the fractional digits"
 	}
 });
 
+test("parseDomOrderCards joins an inline ISO decimal tail and a standalone currency", () => {
+	for (const fields of [
+		"<span>12.5</span><span>0</span><span>USD</span>",
+		"<span>12.</span><span>50</span><span>USD</span>",
+	]) {
+		const [order] = parseDomOrderCards(`<div class="order-card"><a href="/orders/iso-tail">Shop</a><div>${fields}<span>2 items</span></div><div>Shipped</div></div>`);
+		assert.equal(order?.totalCents, 1250, fields);
+		assert.equal(order?.currency, "USD");
+		assert.equal(order?.itemCount, 2);
+		assert.equal(order?.status, "Shipped");
+	}
+});
+
+test("parseDomOrderCards does not merge an independent ISO amount across blocks or depth", () => {
+	for (const fields of [
+		"<div><span>12.5</span></div><div><span>9</span><span>USD</span></div>",
+		"<div><span>12.5</span><span><b>9</b></span><span>USD</span></div>",
+	]) {
+		const [order] = parseDomOrderCards(`<div class="order-card"><a href="/orders/iso-separate">Shop</a>${fields}<div>Shipped</div></div>`);
+		assert.equal(order?.totalCents, 900, fields);
+		assert.equal(order?.currency, "USD");
+		assert.equal(order?.status, "Shipped");
+	}
+});
+
 test("parseDomOrderCards keeps a whole-dollar price separate from an adjacent item count", () => {
 	const [order] = parseDomOrderCards('<div class="order-card"><a href="/orders/whole-dollar-items">Acme Goods</a><div><span>$19</span><span>2 items</span></div><div>Shipped</div></div>');
 	assert.equal(order?.totalCents, 1900);

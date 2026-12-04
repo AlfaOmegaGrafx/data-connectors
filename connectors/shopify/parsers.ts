@@ -82,7 +82,9 @@ const CARD_HIDDEN_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT"]);
 function cardText(node: Node): string {
 	let text = "";
 	let lastFragment = "";
-	const walk = (current: Node): void => {
+	let lastDepth = -1;
+	let pendingIso: { text: string; depth: number } | undefined;
+	const walk = (current: Node, depth: number): void => {
 		if (current.nodeType === 3) {
 			const fragment = (current.nodeValue ?? "").trim();
 			if (!fragment) return;
@@ -103,10 +105,22 @@ function cardText(node: Node): string {
 				&& isoTail !== null
 				&& /^[\d,]+\.\d{1,2}$/.test(lastFragment + isoTail[1]);
 
-			if (continuesDollarPrice || startsIsoFraction || completesIsoFraction)
+			// Hold a possible numeric continuation until an adjacent sibling-depth
+			// currency confirms it; otherwise leave the two fields separate.
+			const carryIso = lastDepth === depth
+				&& /^[\d,]+\.\d?$/.test(lastFragment)
+				&& /^\d{1,2}$/.test(fragment)
+				&& /^[\d,]+\.\d{1,2}$/.test(lastFragment + fragment)
+				? { text: text.trimEnd() + fragment, depth }
+				: undefined;
+			if (pendingIso?.depth === depth && /^(?:USD|EUR|GBP|CAD)$/i.test(fragment))
+				text = pendingIso.text + " " + fragment;
+			else if (continuesDollarPrice || startsIsoFraction || completesIsoFraction)
 				text = text.trimEnd() + fragment;
 			else text += " " + fragment;
+			pendingIso = carryIso;
 			lastFragment = fragment;
+			lastDepth = depth;
 			return;
 		}
 		const tag = current.nodeType === 1
@@ -117,14 +131,16 @@ function cardText(node: Node): string {
 		if (block) {
 			text += " ";
 			lastFragment = "";
+			pendingIso = undefined;
 		}
-		for (const child of current.childNodes) walk(child);
+		for (const child of current.childNodes) walk(child, depth + 1);
 		if (block) {
 			text += " ";
 			lastFragment = "";
+			pendingIso = undefined;
 		}
 	};
-	walk(node);
+	walk(node, 0);
 	return text.replace(/\s+/g, " ").trim();
 }
 
