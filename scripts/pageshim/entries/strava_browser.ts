@@ -31,7 +31,7 @@ import { validateRecord } from "../../../connectors/strava_browser/schemas.ts";
 import { consentTimeFieldResolver } from "../../../packages/polyfill-connectors/src/connector-runtime.ts";
 import { timeRangeUnsupportedReason } from "../../../packages/polyfill-connectors/src/time-range.ts";
 import { applyRequestedTimeRanges } from "../requested-time-range.ts";
-import { runOnPageShim, type ShimPage } from "../runtime.ts";
+import { definePageShimEntry, type ShimPage } from "../runtime.ts";
 
 // Defined by build.mjs from connectors/strava_browser/manifest.json.
 declare const PAGESHIM_CONNECTOR_VERSION: string;
@@ -84,108 +84,98 @@ async function reportScopeCounts(
 	}
 }
 
-(globalThis as Record<string, unknown>).__pageshimMain = (
-	page: ShimPage,
-	initialState: Record<string, unknown>,
-	supportsState: boolean,
-) =>
-	runOnPageShim(
-		page,
-		{
-			platform: "strava",
-			scopes: PAGESHIM_CONNECTOR_STREAMS.map((stream) => `strava.${stream}`),
-			version: PAGESHIM_CONNECTOR_VERSION,
-			loginUrl: LOGIN_URL,
-			loginMessage: "Sign in to Strava, then return here.",
-			validateRecord,
-			probe: (pw) => probeStravaSession(pw as never),
-			collect: async (ctx) => {
-				const { requested } = ctx as unknown as {
-					requested: Map<
-						string,
-						{ time_range?: { since?: string; until?: string } }
-					>;
-				};
-				applyRequestedTimeRanges(
-					requested,
-					(page as ScopeEntriesPage).requestedScopeEntries?.(),
-					"strava",
-					{ acceptFullDate: true },
-				);
-				const unsupported = timeRangeUnsupportedReason(
-					"activities",
-					requested.get("activities")?.time_range,
-					activitiesConsentField,
-				);
-				if (unsupported !== null) {
-					await reportScopeCounts(page, 0, false);
-					return;
-				}
-				// No saved cursor, and a checkpoint without the id lists: see the
-				// note at the top of this file.
-				const stravaCtx = ctx as unknown as StravaCollectContext;
-				let found = 0;
-				let answered = true;
-				await collectStravaBrowser(
-					{
-						...stravaCtx,
-						state: {},
-						emit: (msg) => {
-							if (msg.type === "SKIP_RESULT" && msg.stream === "activities")
-								answered = false;
-							return stravaCtx.emit(
-								msg.type === "STATE"
-									? { ...msg, cursor: compactCursor(msg.cursor) }
-									: msg,
-							);
-						},
-						emitRecord: (stream, record) => {
-							if (stream === "activities") found += 1;
-							return stravaCtx.emitRecord(stream, record);
-						},
-						...(stravaCtx.reportStreamFailure
-							? {
-									reportStreamFailure: (
-										...args: Parameters<
-											NonNullable<StravaCollectContext["reportStreamFailure"]>
-										>
-									) => {
-										answered = false;
-										return stravaCtx.reportStreamFailure?.(...args);
-									},
-								}
-							: {}),
-					},
-					{ failRunOnIncompleteList: true },
-				);
-				await reportScopeCounts(page, found, answered);
-			},
-			toScope: (_stream, records) => ({ records }),
-			streamScopeRecords: {
-				order: ["activities"],
-				summarizeCounts: (counts) => {
-					const activities = counts.activities ?? 0;
-					return {
-						count: activities,
-						label: activities === 1 ? "activity" : "activities",
-						details: { activities },
-					};
+definePageShimEntry((page) => ({
+	platform: "strava",
+	scopes: PAGESHIM_CONNECTOR_STREAMS.map((stream) => `strava.${stream}`),
+	version: PAGESHIM_CONNECTOR_VERSION,
+	loginUrl: LOGIN_URL,
+	loginMessage: "Sign in to Strava, then return here.",
+	validateRecord,
+	probe: (pw) => probeStravaSession(pw as never),
+	collect: async (ctx) => {
+		const { requested } = ctx as unknown as {
+			requested: Map<
+				string,
+				{ time_range?: { since?: string; until?: string } }
+			>;
+		};
+		applyRequestedTimeRanges(
+			requested,
+			(page as ScopeEntriesPage).requestedScopeEntries?.(),
+			"strava",
+			{ acceptFullDate: true },
+		);
+		const unsupported = timeRangeUnsupportedReason(
+			"activities",
+			requested.get("activities")?.time_range,
+			activitiesConsentField,
+		);
+		if (unsupported !== null) {
+			await reportScopeCounts(page, 0, false);
+			return;
+		}
+		// No saved cursor, and a checkpoint without the id lists: see the
+		// note at the top of this file.
+		const stravaCtx = ctx as unknown as StravaCollectContext;
+		let found = 0;
+		let answered = true;
+		await collectStravaBrowser(
+			{
+				...stravaCtx,
+				state: {},
+				emit: (msg) => {
+					if (msg.type === "SKIP_RESULT" && msg.stream === "activities")
+						answered = false;
+					return stravaCtx.emit(
+						msg.type === "STATE"
+							? { ...msg, cursor: compactCursor(msg.cursor) }
+							: msg,
+					);
 				},
+				emitRecord: (stream, record) => {
+					if (stream === "activities") found += 1;
+					return stravaCtx.emitRecord(stream, record);
+				},
+				...(stravaCtx.reportStreamFailure
+					? {
+							reportStreamFailure: (
+								...args: Parameters<
+									NonNullable<StravaCollectContext["reportStreamFailure"]>
+								>
+							) => {
+								answered = false;
+								return stravaCtx.reportStreamFailure?.(...args);
+							},
+						}
+					: {}),
 			},
-			summarize: (scopes) => {
-				const activities =
-					(
-						scopes["strava.activities"] as
-							| { records?: unknown[] }
-							| undefined
-					)?.records?.length ?? 0;
-				return {
-					count: activities,
-					label: activities === 1 ? "activity" : "activities",
-					details: { activities },
-				};
-			},
+			{ failRunOnIncompleteList: true },
+		);
+		await reportScopeCounts(page, found, answered);
+	},
+	toScope: (_stream, records) => ({ records }),
+	streamScopeRecords: {
+		order: ["activities"],
+		summarizeCounts: (counts) => {
+			const activities = counts.activities ?? 0;
+			return {
+				count: activities,
+				label: activities === 1 ? "activity" : "activities",
+				details: { activities },
+			};
 		},
-		initialState,
-		supportsState,
-	);
+	},
+	summarize: (scopes) => {
+		const activities =
+			(
+				scopes["strava.activities"] as
+					| { records?: unknown[] }
+					| undefined
+			)?.records?.length ?? 0;
+		return {
+			count: activities,
+			label: activities === 1 ? "activity" : "activities",
+			details: { activities },
+		};
+	},
+}));

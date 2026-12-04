@@ -5401,11 +5401,12 @@ test("buildAttachmentDetailCoverageMessage: emits complete zero-attachment cover
 
 test("buildFullScanCoverageMessage: declares the enumerated boundary as both denominator and numerator", () => {
 	// `labels` and `threads` re-enumerate their whole boundary every run and
-	// suppress unchanged records, so the boundary size is the honest covered
-	// count — a steady-state run that emitted nothing is still fully covered.
+	// suppress unchanged records. The report counts the source enumeration.
+	// Replacement evidence also requires delivering every distinct record.
 	assert.deepEqual(buildFullScanCoverageMessage("labels", 23), {
 		type: "DETAIL_COVERAGE",
 		reference_only: true,
+		whole_stream: true,
 		stream: "labels",
 		state_stream: "labels",
 		required_keys: [],
@@ -5419,6 +5420,7 @@ test("buildFullScanCoverageMessage: declares the enumerated boundary as both den
 	assert.deepEqual(buildFullScanCoverageMessage("threads", 0), {
 		type: "DETAIL_COVERAGE",
 		reference_only: true,
+		whole_stream: true,
 		stream: "threads",
 		state_stream: "threads",
 		required_keys: [],

@@ -1360,8 +1360,39 @@ test("empty YouTube page data completes requested empty browser lists", async ()
 			["STATE", "playlist_items", "youtube_page_data_empty"],
 			["DETAIL_COVERAGE", "playlist_items", undefined],
 			["STATE", "likes", "youtube_page_data_empty"],
+			["DETAIL_COVERAGE", "likes", undefined],
 			["STATE", "watch_later", "youtube_page_data_empty"],
 			["STATE", "watch_history", "youtube_page_data_empty"],
+		],
+	);
+});
+
+test("a proven-empty likes list reports that it read the whole list", async () => {
+	const messages: Record<string, unknown>[] = [];
+	await collectYoutubeBrowser({
+		page: new FixturePage(["json-empty"]) as never,
+		requested: new Map([["likes", { name: "likes" }]]) as never,
+		emitRecord: async () => undefined,
+		emit: async (message) => {
+			messages.push(message as Record<string, unknown>);
+		},
+		reportStreamFailure: failureReporter(messages),
+		progress: async () => undefined,
+	});
+	assert.deepEqual(
+		messages.filter((message) => message.type === "DETAIL_COVERAGE"),
+		[
+			{
+				type: "DETAIL_COVERAGE",
+				reference_only: true,
+				whole_stream: true,
+				stream: "likes",
+				state_stream: "likes",
+				required_keys: [],
+				hydrated_keys: [],
+				considered: 0,
+				covered: 0,
+			},
 		],
 	);
 });
@@ -2645,6 +2676,7 @@ test("verified empty video evidence is vetoed by current DOM rows or continuatio
 			["likes"],
 			"empty",
 		);
+		// No end, so no report that the whole list was read.
 		assert.deepEqual(outcome("likes"), ["stream_collection_failed"]);
 	}
 });
@@ -2848,7 +2880,7 @@ test("built-in lists plus page-data empty evidence complete both playlist stream
 	const manifest = JSON.parse(readFileSync(new URL("./manifest.json", import.meta.url), "utf8"));
 	assert.equal(manifest.streams.find((stream: { name: string }) => stream.name === "playlist_items").coverage_strategy, "full_inventory");
 	assert.deepEqual(messages.find((message) => message.type === "DETAIL_COVERAGE" && message.stream === "playlist_items"), {
-		type: "DETAIL_COVERAGE", reference_only: true,
+		type: "DETAIL_COVERAGE", reference_only: true, whole_stream: true,
 		stream: "playlist_items", state_stream: "playlist_items",
 		required_keys: [], hydrated_keys: [], considered: 0, covered: 0,
 	});

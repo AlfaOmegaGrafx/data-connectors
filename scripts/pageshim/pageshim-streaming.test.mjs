@@ -56,6 +56,61 @@ async function runCoverageOutcome(messages, { resultStreaming = true, streamReco
 		resultStreaming, resultSpoolDirectory: join(root, `outcome-${resultStreaming}-${streamRecords}`), ...hostOptions });
 }
 
+for (const scopeMode of ["bounded", "resources", "unbounded"]) {
+	test(`full refresh replacement follows PageShim DONE coverage: ${scopeMode}`, { timeout: 60_000 }, async () => {
+		await mkdir(root, { recursive: true });
+		const bundle = join(root, `replacement-${scopeMode}.js`);
+		await buildPageshim({
+			connector: "chatgpt",
+			entryPoint: new URL("./test-fixtures/coverage-runtime.ts", import.meta.url).pathname,
+			outfile: bundle,
+			extraDefines: {
+				PAGESHIM_COVERAGE_MESSAGES: "[]",
+				PAGESHIM_COVERAGE_THROW: "false",
+				PAGESHIM_COVERAGE_RECORD: "false",
+				PAGESHIM_COVERAGE_STREAM: "true",
+				PAGESHIM_COVERAGE_RANGE_MODE: JSON.stringify(scopeMode),
+				PAGESHIM_COVERAGE_FULL_SCAN: "true",
+			},
+		});
+		const scope = "chatgpt.conversations";
+		const run = await runHarness({
+			bundle, fixtures, scopes: [scope], resultStreaming: true,
+			resultSpoolDirectory: join(root, `replacement-spool-${scopeMode}`),
+		});
+		assertCleanRun(run);
+		assert.deepEqual(run.ret, { ok: true });
+		const complete = scopeMode === "unbounded";
+		const { records } = JSON.parse(await readFile(run.streamScopeFiles[scope], "utf8"));
+		const collectedIds = records.map(record => record.id);
+		assert.deepEqual(collectedIds, complete ? ["retained", "filtered"] : ["retained"]);
+
+		// Model a replacement host: the DONE receipt determines whether it
+		// discards unseen rows before upserting what this run delivered.
+		const canReplace = run.streamDone.covered.includes("conversations");
+		const storedIds = new Set(canReplace ? [] : ["previously-saved"]);
+		for (const id of collectedIds) storedIds.add(id);
+		assert.equal(storedIds.has("previously-saved"), !complete, "the host preserves unseen rows on a scoped run");
+		assert.equal(canReplace, complete);
+		assert.deepEqual(run.streamDone.wholeStreamEvidence, complete
+			? { [scope]: { state_stream: "conversations", considered: 2, covered: 2, required_keys: [], hydrated_keys: [] } }
+			: {});
+	});
+}
+
+for (const [field, invalid] of [["considered", -1], ["covered", 1.5], ["gap_keys", null]]) {
+	test(`malformed ${field} leaves the PageShim stream uncovered`, { timeout: 60_000 }, async () => {
+		const run = await runCoverageOutcome([
+			{ type: "STATE", stream: "conversations", cursor: { checkpoint: "candidate" } },
+			{ type: "DETAIL_COVERAGE", stream: "conversations", considered: 1, covered: 1, [field]: invalid },
+		], { initialState: {} });
+		assertCleanRun(run);
+		assert.deepEqual(run.ret, { ok: true });
+		assert.deepEqual(run.streamDone.covered, []);
+		assert.deepEqual(run.stateMessages, []);
+	});
+}
+
 for (const bounded of [false, true]) {
 	for (const resultStreaming of [false, true]) {
 		for (const streamRecords of [false, true]) {
@@ -1149,3 +1204,74 @@ test("SKIP_RESULT forwards only bounded machine codes and recovery actions", { t
 		}
 	}
 });
+
+for (const fullRefresh of [true, false]) {
+	test(`result:done reports covered streams and whole-stream evidence: fullRefresh=${fullRefresh}`, { timeout: 60_000 }, async () => {
+		await mkdir(root, { recursive: true });
+		const bundle = join(root, `done-evidence-${fullRefresh}.js`);
+		await buildPageshim({
+			connector: "youtube",
+			entryPoint: new URL("./test-fixtures/done-evidence-runtime.ts", import.meta.url).pathname,
+			outfile: bundle,
+		});
+		const scopes = ["watch_history", "likes", "playlist_items", "playlists", "subscriptions", "watch_later"].map(stream => `youtube.${stream}`);
+		const run = await runHarness({ bundle, fixtures, scopes, resultStreaming: true,
+			initialState: fullRefresh ? {} : { "youtube.watch_history": { after: "w0" } },
+			resultSpoolDirectory: join(root, `done-evidence-spool-${fullRefresh}`) });
+		assertCleanRun(run);
+		assert.equal(run.data.error, undefined);
+		const done = run.streamDone;
+		assert.deepEqual([...done.covered].sort(), ["playlist_items", "watch_later"]);
+		assert.deepEqual(done.wholeStreamEvidence, {
+			"youtube.playlist_items": { state_stream: "playlist_items", considered: 2, covered: 2, required_keys: [], hydrated_keys: [] },
+			"youtube.watch_later": { state_stream: "watch_later", considered: 0, covered: 0, required_keys: [], hydrated_keys: [] },
+		});
+		assert.deepEqual(JSON.parse(await readFile(run.streamScopeFiles["youtube.watch_later"], "utf8")), { records: [] });
+		assert.deepEqual(done.errors.map(error => error.scope).sort(), ["youtube.playlists", "youtube.subscriptions"]);
+	});
+}
+
+const completeConversations = {
+	type: "DETAIL_COVERAGE", stream: "conversations", state_stream: "conversations",
+	reference_only: true, whole_stream: true, considered: 1, covered: 1, required_keys: [], hydrated_keys: [],
+};
+
+for (const [label, messages, expected] of [
+	["retained shape notice", [completeConversations, {
+		type: "SKIP_RESULT", stream: "conversations", reason: "shape_check_unmodeled_value",
+	}], ["conversations"]],
+	["a generic receipt from a private window", [{ ...completeConversations, whole_stream: undefined }], []],
+	["inconsistent counts", [{ ...completeConversations, covered: 2 }], []],
+	["duplicate whole reports", [completeConversations, completeConversations], []],
+	["only a row and checkpoint", [{ type: "STATE", stream: "conversations", cursor: { after: "one" } }], []],
+]) {
+	test(`PageShim requires one uncontradicted whole-stream report: ${label}`, { timeout: 60_000 }, async () => {
+		const run = await runCoverageOutcome(messages, { initialState: {} });
+		assertCleanRun(run);
+		assert.deepEqual(run.ret, { ok: true });
+		assert.deepEqual(run.streamDone.covered, expected);
+		assert.deepEqual(Object.keys(run.streamDone.wholeStreamEvidence), expected.map(stream => `chatgpt.${stream}`));
+	});
+}
+
+test("PageShim observes host bounds even if the entry does not read them", { timeout: 60_000 }, async () => {
+	const run = await runCoverageOutcome([completeConversations], {
+		scopes: [{ name: "chatgpt.conversations", time_range: { until: "2026-10-22T00:00:00Z" } }],
+	});
+	assertCleanRun(run);
+	assert.deepEqual(run.ret, { ok: true });
+	assert.deepEqual(run.streamDone.covered, []);
+	assert.deepEqual(run.streamDone.wholeStreamEvidence, {});
+});
+
+for (const [label, scopes] of [
+	["conflicting entries", [{ name: "chatgpt.conversations", time_range: { until: "2026-10-22T00:00:00Z" } }, "chatgpt.conversations"]],
+	["unknown stream", ["chatgpt.unknown"]],
+]) {
+	test(`PageShim rejects unsafe scope metadata: ${label}`, { timeout: 60_000 }, async () => {
+		const run = await runCoverageOutcome([completeConversations], { scopes });
+		assertCleanRun(run);
+		assert.match(run.data.error, /duplicate requested stream|unsupported requestedScopes/);
+		assert.equal(run.streamDone, null);
+	});
+}

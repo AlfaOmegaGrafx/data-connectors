@@ -750,28 +750,31 @@ export function buildDetailCoverageMessage(
  * hydration phase, so the key sets stay empty and `stream === state_stream`.
  *
  * `considered` is the enumerated boundary size, measured at the enumeration
- * site — never the emitted count (see `DetailCoverageParams.considered`). Every
- * in-boundary item is either emitted or suppressed as unchanged, so `covered`
- * equals `considered` and a steady-state run reads covered rather than a false
- * `partial`. A successful enumeration that found nothing declares
- * `considered === covered === 0`: proven-empty is a fact, and it is the only
- * way an empty stream can prove coverage rather than merely lack evidence.
+ * site (see `DetailCoverageParams.considered`). The counts describe the source
+ * enumeration, including items suppressed as unchanged.
  *
- * The caller owns when to emit, and MUST emit only on a successful
- * enumeration — a fetch or parse failure never proves an empty boundary.
+ * A host can replace stored rows only after receiving every distinct record
+ * from that enumeration. A successful empty enumeration declares zero for
+ * both counts.
+ *
+ * Emit only after successfully enumerating the entire unbounded stream.
+ * A fetch or parse failure cannot prove that the enumeration reached its end.
  */
 export function buildFullScanCoverageMessage(
 	stream: string,
 	considered: number,
-): DetailCoverageMessage {
-	return buildDetailCoverageMessage({
-		stream,
-		stateStream: stream,
-		requiredKeys: [],
-		hydratedKeys: [],
-		considered,
-		covered: considered,
-	});
+): DetailCoverageMessage & { whole_stream: true } {
+	return {
+		...buildDetailCoverageMessage({
+			stream,
+			stateStream: stream,
+			requiredKeys: [],
+			hydratedKeys: [],
+			considered,
+			covered: considered,
+		}),
+		whole_stream: true,
+	};
 }
 
 /**

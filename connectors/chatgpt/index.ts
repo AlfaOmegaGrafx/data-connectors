@@ -2693,9 +2693,9 @@ export async function runCustomInstructionsStream(
 }
 
 const ACCOUNTS_CHECK_PATH = "/accounts/check/v4-2023-04-27";
-// Set by the PageShim (mobile) entry. That host has no node:crypto and never
-// persists STATE, so the fingerprint gate has nothing to compare against there:
-// the plan is emitted on every run without a fingerprint STATE.
+// Set by the PageShim (mobile) entry, which added the plan when that host had
+// no node:crypto, so the fingerprint gate had nothing to hash with there: the
+// plan is emitted on every run without a fingerprint STATE.
 const CHATGPT_ACCOUNT_PLAN_STATELESS_ENV =
 	"PDPP_CHATGPT_ACCOUNT_PLAN_STATELESS";
 

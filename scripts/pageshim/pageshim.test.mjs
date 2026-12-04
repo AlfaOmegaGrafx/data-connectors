@@ -1423,7 +1423,7 @@ test("chatgpt: capped PageShim walk reports partial with omitted detail evidence
 		{
 			errorClass: "partial",
 			reason:
-				"PageShim collected a bounded ChatGPT prefix with conversation details pending. PageShim does not persist STATE or DETAIL_GAP recovery state, so another PageShim run starts a new bounded walk instead of resuming this omitted tail.",
+				"PageShim collected a bounded ChatGPT prefix with conversation details pending. PageShim keeps no DETAIL_GAP recovery state and saves no checkpoint for this stream, so another PageShim run walks again from its last saved checkpoint instead of resuming this omitted tail.",
 			disposition: "degraded",
 			scope: "chatgpt.messages",
 			phase: "collect",
@@ -4566,4 +4566,40 @@ test("linkedin: owner-bound inventories, same-origin CSRF and accepted STATE", {
   assert.equal(error.reason, "LinkedIn experience read failed: http_503");
   assert.equal(exportedText(r).includes(SENTINEL), false);
  });
+});
+
+test("chatgpt: a phone run saves its checkpoints and the next run resumes from them", {
+	timeout: 180_000,
+}, async () => {
+	const fx = await import("./fixtures/chatgpt.mjs");
+	const built = await buildPageshim({
+		connector: "chatgpt",
+		outfile: join(out, "chatgpt-resume.js"),
+	});
+	const first = await runHarness({
+		bundle: built.outfile,
+		fixtures: fx.pageshimCase.fixtures,
+		scopes: fx.pageshimCase.scopes,
+	});
+	assert.deepEqual(first.ret, { ok: true }, first.log.slice(-20).join("\n"));
+	assert.deepEqual(first.result.exportSummary, fx.pageshimCase.exportSummary);
+	assert.deepEqual(
+		Object.keys(first.states).sort(),
+		["chatgpt.conversations", "chatgpt.messages"],
+		"the host saved this run's checkpoints",
+	);
+	fx.requestedPaths.length = 0;
+	const second = await runHarness({
+		bundle: built.outfile,
+		fixtures: fx.pageshimCase.fixtures,
+		scopes: fx.pageshimCase.scopes,
+		initialState: first.states,
+	});
+	assert.deepEqual(second.ret, { ok: true }, second.log.slice(-20).join("\n"));
+	assert.deepEqual(second.result.errors, []);
+	assert.deepEqual(
+		second.result.exportSummary,
+		fx.pageshimCase.emptyExportSummary,
+		"nothing changed since the saved checkpoint, so nothing is collected again",
+	);
 });

@@ -3,7 +3,7 @@
 import { collectYoutubeBrowser, hasYoutubeSession } from "../../../connectors/youtube/index.ts";
 import { youtubePageShimAdapter, collectYoutubeHistoryPageShim } from "../../../connectors/youtube/pageshim.ts";
 import { validateRecord } from "../../../connectors/youtube/schemas.ts";
-import { runOnPageShim, type ShimPage } from "../runtime.ts";
+import { definePageShimEntry, type ShimPage } from "../runtime.ts";
 import { applyRequestedScopeEntries } from "../requested-scope-entries.ts";
 declare const PAGESHIM_CONNECTOR_VERSION: string;
 declare const PAGESHIM_CONNECTOR_STREAMS: string[];
@@ -13,9 +13,7 @@ function scopeEntries(page: ShimPage): unknown {
 	try { read = (page as ShimPage & { requestedScopeEntries?: () => unknown }).requestedScopeEntries; } catch { return undefined; }
 	return read?.call(page);
 }
-(globalThis as Record<string, unknown>).__pageshimMain = (
-	page: ShimPage, initialState: Record<string, unknown>, supportsState: boolean,
-) => runOnPageShim(page, {
+definePageShimEntry((page) => ({
 	platform: "youtube",
 	scopes: streams.map((stream) => "youtube." + stream),
 	version: PAGESHIM_CONNECTOR_VERSION,
@@ -41,4 +39,4 @@ function scopeEntries(page: ShimPage): unknown {
 		const count = Object.values(details).reduce((sum, value) => sum + value, 0);
 		return { count, label: count === 1 ? "record" : "records", details };
 	},
-}, initialState, supportsState);
+}));
