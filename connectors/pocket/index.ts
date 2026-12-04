@@ -184,8 +184,12 @@ runConnector({
 				break;
 			}
 			for (const it of items) {
-				const sourceTime = it.time_updated || it.time_added || "0";
-				const updated = isoFromUnix(sourceTime) === null ? 0 : Math.floor(Number(sourceTime));
+				const sourceTime = isoFromUnix(it.time_updated) === null
+					? it.time_added
+					: it.time_updated;
+				const updated = isoFromUnix(sourceTime) === null
+					? 0
+					: Math.floor(Number(sourceTime));
 				await emitRecord("items", itemRecord(it));
 				if (updated > latest) {
 					latest = updated;
