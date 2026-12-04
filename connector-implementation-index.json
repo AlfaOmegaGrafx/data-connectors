@@ -35005,14 +35005,6 @@
 							"detail": "Video id and a derived watch URL per playlist entry. Title, channel, duration, and thumbnail are not present in the per-playlist export file this connector reads and stay null."
 						},
 						"semantics": "mutable_state",
-						"relationships": [
-							{
-								"name": "playlist",
-								"stream": "playlists",
-								"foreign_key": "playlist_id",
-								"cardinality": "has_one"
-							}
-						],
 						"schema": {
 							"type": "object",
 							"properties": {

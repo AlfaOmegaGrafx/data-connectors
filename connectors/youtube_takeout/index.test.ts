@@ -9,7 +9,7 @@
  */
 
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -330,6 +330,47 @@ test("playlists + playlist_items: an index file with one per-item CSV emits both
 			const items = recordsOf(result, "playlist_items");
 			assert.equal(items.length, 2);
 			assert.equal(items[0]?.video_id, "vid1");
+		},
+	);
+});
+
+// playlist_items.playlist_id is derived from the per-playlist file name, not
+// read from playlists.csv, so it cannot join to playlists.id. Any declared
+// relationship must join on the records the connector emits.
+test("every declared relationship joins emitted child rows to a parent row", async () => {
+	const manifest = JSON.parse(
+		await readFile(new URL("./manifest.json", import.meta.url), "utf8"),
+	) as {
+		streams: Array<{
+			name: string;
+			primary_key?: string[];
+			relationships?: Array<{ stream: string; foreign_key: string }>;
+		}>;
+	};
+	await withExportDir(
+		{
+			"YouTube and YouTube Music/playlists/playlists.csv":
+				"Playlist Id,Playlist Name\nPL1,My Mix\n",
+			"YouTube and YouTube Music/playlists/My Mix-videos.csv":
+				"Video Id,Playlist Video Creation Timestamp\nvid1,2024-01-01T00:00:00Z\n",
+		},
+		async (dir) => {
+			const result = await run(dir);
+			for (const child of manifest.streams) {
+				for (const link of child.relationships ?? []) {
+					const parent = manifest.streams.find((s) => s.name === link.stream);
+					const parentKey = parent?.primary_key?.[0] ?? "id";
+					const parentIds = new Set(
+						recordsOf(result, link.stream).map((r) => r[parentKey]),
+					);
+					for (const row of recordsOf(result, child.name)) {
+						assert.ok(
+							parentIds.has(row[link.foreign_key]),
+							`${child.name}.${link.foreign_key}=${String(row[link.foreign_key])} matches no ${link.stream}.${parentKey}`,
+						);
+					}
+				}
+			}
 		},
 	);
 });
