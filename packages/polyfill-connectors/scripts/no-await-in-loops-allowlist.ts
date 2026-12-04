@@ -4760,10 +4760,17 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/steam/index.ts",
-			line: 768,
+			line: 769,
 			column: 16,
 			category: "provider_pacing_backpressure",
 			note: "fetchPlayerSummaries(): steamApiRequest(): 100-id GetPlayerSummaries batches are sent one at a time through the shared per-provider pacing governor rather than fanned out concurrently",
+		},
+		{
+			path: "connectors/steam/index.test.ts",
+			line: 698,
+			column: 4,
+			category: "test_assertion_sequencing",
+			note: "Run each synthetic profile shape separately so the invalid and valid freshness outcomes are asserted in order.",
 		},
 		{
 			path: "connectors/strava/parsers.ts",
