@@ -299,9 +299,9 @@ function heartRateSamples(
 			return DRIFT;
 		const bpm = number(row[indexes.bpm]);
 		if (bpm === DRIFT) return DRIFT;
-		if (bpm === null) continue;
 		const at = epochInstant(row[indexes.at]);
 		if (typeof at !== "string") return DRIFT;
+		if (bpm === null) continue;
 		samples.push({ at, bpm });
 	}
 	return samples.toSorted((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));

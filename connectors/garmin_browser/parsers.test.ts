@@ -719,6 +719,23 @@ test("dailyHeartRate: missing sample cells are unreadable, but explicit null gap
 	assert.deepEqual(missing, { kind: "unreadable" });
 });
 
+test("dailyHeartRate: a null BPM never bypasses invalid sample timestamps", () => {
+	for (const invalid of [null, "not-a-timestamp", -1]) {
+		assert.deepEqual(
+			dailyHeartRate(
+				heartDay,
+				merged(heartBody(), {
+					heartRateValues: [
+						[invalid, null],
+						[HEART_START + 120_000, 60],
+					],
+				}),
+			),
+			{ kind: "unreadable" },
+		);
+	}
+});
+
 test("dailyHeartRate: a seven-day-only value is a record, not an empty day", () => {
 	const day = { calendarDate: heartDay, lastSevenDaysAvgRestingHeartRate: 53 };
 	const record = recordOf(dailyHeartRate(heartDay, day));
