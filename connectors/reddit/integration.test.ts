@@ -554,7 +554,7 @@ test("paginate: progress reports cursor presence without raw cursor values", asy
 
 // ─── Invariant 5: empty page terminates pagination gracefully ───────────
 
-test("paginate: empty listing children → returns empty, no further fetches", async () => {
+test("paginate: empty page with no after token terminates", async () => {
 	const { fetch, calls } = makeScriptedFetch({
 		[`${USER_PATH}/hidden.json`]: [okResult(listing([], null))],
 	});
