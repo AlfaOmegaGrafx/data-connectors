@@ -190,6 +190,14 @@
 				"detail": "Post id, liker id, username and profile picture. Sample, not a full likers list."
 			},
 			"semantics": "mutable_state",
+			"relationships": [
+				{
+					"name": "post",
+					"stream": "posts",
+					"foreign_key": "post_id",
+					"cardinality": "has_one"
+				}
+			],
 			"schema": {
 				"type": "object",
 				"properties": {

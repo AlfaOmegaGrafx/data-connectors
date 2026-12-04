@@ -186,6 +186,14 @@
 				"detail": "Product name, quantity, price."
 			},
 			"semantics": "mutable_state",
+			"relationships": [
+				{
+					"name": "order",
+					"stream": "orders",
+					"foreign_key": "order_id",
+					"cardinality": "has_one"
+				}
+			],
 			"schema": {
 				"type": "object",
 				"properties": {
