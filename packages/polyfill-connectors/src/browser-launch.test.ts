@@ -2204,6 +2204,63 @@ function restoreServiceWorkerNetworkEnv(previous: string | undefined): void {
 	}
 }
 
+test("HAR recording restores the service-worker network switch", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "pdpp-har-network-switch-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const launcherUrl = new URL("./browser-launch.ts", import.meta.url).href;
+	const stub = `export const chromium = {
+		async launchPersistentContext(profile) {
+			if (profile.endsWith("fixture_fail")) throw new Error("fixture launch failure");
+			return { browser: () => null, pages: () => [], async close() {} };
+		},
+	};`;
+	const result = spawnSync(
+		process.execPath,
+		[
+			"--import",
+			"tsx",
+			"--input-type=module",
+			"--eval",
+			`
+			import { registerHooks } from "node:module";
+			import assert from "node:assert/strict";
+			process.env.PDPP_BROWSER_PROFILE_ROOT = ${JSON.stringify(dir)};
+			process.env.PDPP_BROWSER_CHANNEL = "chromium";
+			registerHooks({ resolve(specifier, context, next) {
+				if (specifier === "patchright") return {
+					url: "data:text/javascript," + encodeURIComponent(${JSON.stringify(stub)}),
+					shortCircuit: true,
+				};
+				return next(specifier, context);
+			} });
+			const { acquireIsolatedBrowser, DISABLE_SERVICE_WORKER_NETWORK_ENV: key } =
+				await import(${JSON.stringify(launcherUrl)});
+			const acquire = profileName => acquireIsolatedBrowser({
+				profileName, headless: true, harRecording: { path: ${JSON.stringify(join(dir, "fixture.har"))} },
+			});
+			delete process.env[key];
+			const first = await acquire("fixture_a");
+			const second = await acquire("fixture_b");
+			assert.equal(process.env[key], "1");
+			await Promise.all([first.release(), first.release()]);
+			assert.equal(process.env[key], "1");
+			await assert.rejects(acquire("fixture_fail"), /fixture launch failure/);
+			assert.equal(process.env[key], "1");
+			await second.release();
+			assert.equal(process.env[key], undefined);
+			process.env[key] = "caller-value";
+			const preset = await acquire("fixture_preset");
+			await preset.release();
+			assert.equal(process.env[key], "caller-value");
+			await assert.rejects(acquire("fixture_fail"), /fixture launch failure/);
+			assert.equal(process.env[key], "caller-value");
+		`,
+		],
+		{ encoding: "utf8", timeout: 30_000 },
+	);
+	assert.equal(result.status, 0, result.stderr);
+});
+
 test("local HAR recording finishes when a service worker loads pages through navigation preload", {
 	timeout: 120_000,
 }, async (t) => {
