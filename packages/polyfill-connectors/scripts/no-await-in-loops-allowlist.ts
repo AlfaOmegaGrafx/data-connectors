@@ -3248,17 +3248,24 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/ical/index.ts",
-			line: 126,
+			line: 128,
 			column: 3,
 			category: "ordered_protocol_emission",
 			note: "emitRecord(): Collection Profile protocol emission requiring in-order delivery",
 		},
 		{
 			path: "connectors/ical/index.ts",
-			line: 160,
-			column: 4,
+			line: 164,
+			column: 18,
 			category: "ordered_protocol_emission",
 			note: "emitEventsFromSource(): Collection Profile protocol emission requiring in-order delivery",
+		},
+		{
+			path: "connectors/ical/parsers.test.ts",
+			line: 39,
+			column: 4,
+			category: "test_assertion_sequencing",
+			note: "Rewrite each synthetic calendar fixture before running the connector subprocess against that fixture.",
 		},
 		{
 			path: "connectors/icloud_notes/parsers.test.ts",
