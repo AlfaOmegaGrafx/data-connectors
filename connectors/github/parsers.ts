@@ -407,7 +407,9 @@ export function flattenContributionDays(
  * pinned but are out of scope here). `position` preserves the user's chosen
  * display order (GitHub has no other stable ordering key for pins).
  * Returns null for a node missing its identity (`nameWithOwner`) rather
- * than guessing one.
+ * than guessing one. A non-string identity (a number or object observed
+ * upstream) is missing identity too: it must not become a record id or a
+ * covered unit.
  */
 export function pinnedRepositoryRecord(
 	node: GitHubPinnedRepoNode,
