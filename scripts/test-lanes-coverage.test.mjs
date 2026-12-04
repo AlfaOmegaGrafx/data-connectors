@@ -16,38 +16,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Tracked test files that intentionally run in no automatic lane.
 const MANUAL = new Map([
 	[
-		"schemas/event-time-instinct-linkedin.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-mountainproject-muse.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-perplexity-polarflow.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-readwise-reddit.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-slack-slackbrowser.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-spotify-steam.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-whoop-xbrowser.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
-		"schemas/event-time-ynab-youtube.test.mjs",
-		"red until these connectors declare each Today kind's activity time; run by hand",
-	],
-	[
 		"scripts/pageshim/claude-real-size.test.mjs",
 		"needs real Claude exports under ~/Downloads; run by hand",
 	],

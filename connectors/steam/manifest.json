@@ -277,6 +277,7 @@
 						"type": ["string", "null"]
 					},
 					"rtime_last_played": {
+						"x_pdpp_role": "event-time",
 						"type": ["integer", "null"]
 					}
 				},
@@ -315,6 +316,7 @@
 						"x_pdpp_role": "secondary"
 					},
 					"friend_since": {
+						"x_pdpp_role": "event-time",
 						"type": "integer",
 						"description": "Unix epoch seconds, as returned by Steam's GetFriendList. Not named *_at because it is raw epoch seconds, not ISO-8601 (see the profile stream's timecreated/lastlogoff for the same convention)."
 					},

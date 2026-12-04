@@ -131,6 +131,7 @@
 						"type": ["boolean", "null"]
 					},
 					"created_utc": {
+						"x_pdpp_role": "event-time",
 						"type": "string",
 						"format": "date-time"
 					}
@@ -257,6 +258,7 @@
 						"type": ["string", "null"]
 					},
 					"created_utc": {
+						"x_pdpp_role": "event-time",
 						"type": "string",
 						"format": "date-time"
 					}

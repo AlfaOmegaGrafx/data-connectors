@@ -66,10 +66,8 @@ const ROLELESS_STREAMS = new Set([
 	"reddit.downvoted_stats",
 	"reddit.hidden_stats",
 	"slack.dm_read_states",
+	"claude-code.usage",
 ]);
-
-// These snapshots have no field that belongs in a presentation slot.
-const ROLELESS_STREAMS = new Set(["claude-code.usage"]);
 
 function schemaTypes(schema: JsonSchema): string[] {
 	const { type } = schema;

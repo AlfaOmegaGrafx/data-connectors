@@ -10,7 +10,14 @@ import test from "node:test";
 const CONNECTORS = ["instinct", "linkedin"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "instinct/profile": "A snapshot of the owner's Instinct profile, with no date for an action.",
+  "instinct/agent_contact": "The agent's assigned addresses are a snapshot; observed_at is deprecated, never set, and was only the connector's run time.",
+  "instinct/vault_entries": "A metadata inventory of vault entries; observed_at is deprecated, never set, and was only the connector's run time.",
+  "linkedin/profile": "A profile snapshot with no date field.",
+  "linkedin/skills": "Skills listed on the profile carry no date for when they were added or endorsed.",
+  "linkedin/languages": "Languages listed on the profile carry no date for when they were added."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

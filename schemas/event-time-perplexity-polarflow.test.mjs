@@ -10,7 +10,9 @@ import test from "node:test";
 const CONNECTORS = ["perplexity", "polar_flow"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "polar_flow/profile": "A profile snapshot; birthday is a personal attribute, not an activity date."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

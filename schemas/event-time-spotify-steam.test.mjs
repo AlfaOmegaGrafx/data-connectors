@@ -10,7 +10,15 @@ import test from "node:test";
 const CONNECTORS = ["spotify", "steam"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "spotify/playlists": "Playlist metadata carries no creation or edit date.",
+  "spotify/profile": "A profile snapshot with no date field.",
+  "spotify/top_artists": "A ranking over Spotify's affinity window, with no date for a listen.",
+  "spotify/top_tracks": "A ranking over Spotify's affinity window, with no date for a listen.",
+  "steam/profile": "A profile snapshot; timecreated is the account's creation and lastlogoff is a session marker.",
+  "steam/owned_games": "An ownership inventory; rtime_last_played is overwritten by each session, and recently_played_games dates recent play.",
+  "steam/steam_level": "A level snapshot with no date field."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

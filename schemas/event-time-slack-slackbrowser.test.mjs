@@ -10,7 +10,15 @@ import test from "node:test";
 const CONNECTORS = ["slack", "slack_browser"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "slack/workspace": "A workspace identity snapshot with no date field.",
+  "slack/channel_stats": "Daily sampled member counts; observed_on is the day the connector sampled, not a day the person acted.",
+  "slack/channel_memberships": "Channel membership edges carry no date for when a member joined.",
+  "slack/users": "A user directory snapshot; updated is Slack's profile edit marker, not an action by the owner.",
+  "slack/dm_read_states": "A read marker that moves each time the owner reads the conversation; last_read is the latest state, not one dated action.",
+  "slack_browser/workspace": "A workspace identity snapshot with no date field.",
+  "slack_browser/users": "A user directory snapshot; updated is Slack's profile edit marker, not an action by the owner."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

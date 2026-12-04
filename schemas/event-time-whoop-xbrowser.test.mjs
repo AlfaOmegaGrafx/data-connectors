@@ -10,7 +10,11 @@ import test from "node:test";
 const CONNECTORS = ["whoop", "x_browser"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "x_browser/profile": "account_created_at is the account's creation, a profile fact rather than a post.",
+  "x_browser/likes": "created_at dates when the post was written, not when the owner liked it; X does not report the like time.",
+  "x_browser/bookmarks": "created_at dates when the post was written, not when the owner bookmarked it; X does not report the bookmark time."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 

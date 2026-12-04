@@ -10,7 +10,18 @@ import test from "node:test";
 const CONNECTORS = ["readwise", "reddit"];
 
 /** connector/stream -> why no field records when the person did it. */
-const NO_ACTIVITY_TIME = {};
+const NO_ACTIVITY_TIME = {
+  "readwise/books": "A source inventory with no date field; highlights carry the reading activity.",
+  "reddit/submitted_stats": "Current metrics for a post that its submitted record already dates; created_utc repeats the post's date, not when these values were read.",
+  "reddit/comments_stats": "Current metrics for a comment that its comments record already dates; created_utc repeats the comment's date, not when these values were read.",
+  "reddit/saved": "created_utc dates when the post or comment was written, not when the owner saved it; Reddit does not report the save time.",
+  "reddit/upvoted": "created_utc dates when the post was written, not when the owner upvoted it; Reddit does not report the vote time.",
+  "reddit/upvoted_stats": "Current metrics for an upvoted post; created_utc dates the post, not an action by the owner.",
+  "reddit/downvoted": "created_utc dates when the post was written, not when the owner downvoted it; Reddit does not report the vote time.",
+  "reddit/downvoted_stats": "Current metrics for a downvoted post; created_utc dates the post, not an action by the owner.",
+  "reddit/hidden": "created_utc dates when the post was written, not when the owner hid it; Reddit does not report the hide time.",
+  "reddit/hidden_stats": "Current metrics for a hidden post; created_utc dates the post, not an action by the owner."
+};
 
 const isRow = (stream) => (stream.display?.feed_role ?? (Array.isArray(stream.parent_streams) && stream.parent_streams.length ? "part" : "row")) === "row";
 
