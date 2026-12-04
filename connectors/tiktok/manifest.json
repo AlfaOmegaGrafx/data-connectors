@@ -9,7 +9,7 @@
 	},
 	"connector_key": "tiktok",
 	"manifest_uri": "https://registry.pdpp.dev/connectors/tiktok",
-	"version": "0.3.22",
+	"version": "0.3.23",
 	"display_name": "TikTok (Browser Sign-In)",
 	"brand": {
 		"icon": "icon.svg",
@@ -118,8 +118,7 @@
 					"created_at": {
 						"type": ["string", "null"],
 						"format": "date-time",
-						"description": "When the account was created, in UTC.",
-						"x_pdpp_role": "event-time"
+						"description": "When the account was created, in UTC."
 					}
 				},
 				"required": [

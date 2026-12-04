@@ -293,13 +293,13 @@ const KNOWN_MISSING_REQUIRED = new Map([
 	// explicitly (the encouraged shrink path) when it gained a semantic-time
 	// field. It is separately grantable and optional, so a body failure must
 	// not fail the whole connector run.
-	["gmail.attachments", "3883a623c52d9879"],
+	["gmail.attachments", "52e9d79dbcf463f0"], // re-frozen: event-time role edit only
 	// google_maps.timeline_points left this map by declaring `required: false`
 	// explicitly (the encouraged shrink path) when its `coverage_strategy`
 	// moved to `snapshot_import_receipt`, matching its already-explicit
 	// sibling `timeline_segments`. A Timeline export can contain points
 	// without segments or vice versa, so neither is load-bearing.
-	["google_maps_data_portability.archive_jobs", "1bdf641fe46f4606"],
+	["google_maps_data_portability.archive_jobs", "69e4ca6b73821cff"], // re-frozen: event-time role edit only
 	["google_takeout.location_history", "4541b67d9dca3a75"],
 	["google_takeout.youtube_watch_history", "a457e03d943b3122"],
 	["google_takeout.search_history", "d7b77b2dd865f3a5"],
@@ -354,13 +354,13 @@ const KNOWN_MISSING_REQUIRED = new Map([
 	["twitter_archive.direct_messages", "2b3c295be264d6ac"],
 	["uber.trips", "e5a6e4ab2ce5e2f6"],
 	["usaa.accounts", "e84b330b3528e79a"],
-	["usaa.account_stats", "44b53d9bfb531026"],
+	["usaa.account_stats", "0d666fc52e4d1396"], // re-frozen: currency declarations and event-time role edit only
 	["usaa.transactions", "10acd92563f820bd"],
 	["usaa.statements", "88963a59e76fe12e"],
 	["usaa.inbox_messages", "87b8505cb1e29936"],
 	["usaa.credit_card_billing", "cbbb29355db0e09c"],
-	["usaa.credit_card_billing_stats", "b48c401c5dbfbf03"],
-	["whatsapp.chats", "bda40161868cb51d"],
+	["usaa.credit_card_billing_stats", "995822529931b96b"], // re-frozen: currency declarations and event-time role edit only
+	["whatsapp.chats", "f3d331ce4bad905c"], // re-frozen: event-time role edit only
 	["whatsapp.messages", "0ca393093fdd3ee7"],
 	["whatsapp.attachments", "b34fceb4e643d2b0"],
 	["wholefoods.orders", "b53a3045fa8d5242"],

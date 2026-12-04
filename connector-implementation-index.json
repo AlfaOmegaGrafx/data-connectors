@@ -431,7 +431,7 @@
 				},
 				"connector_key": "anthropic",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/anthropic",
-				"version": "0.2.75",
+				"version": "0.2.76",
 				"protocol_capabilities": ["BLOB"],
 				"display_name": "Claude (Anthropic)",
 				"brand": {
@@ -685,7 +685,8 @@
 								},
 								"create_time": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"update_time": {
 									"type": ["string", "null"],
@@ -888,7 +889,8 @@
 								},
 								"create_time": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"update_time": {
 									"type": ["string", "null"],
@@ -1059,7 +1061,8 @@
 								},
 								"create_time": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"update_time": {
 									"type": ["string", "null"],
@@ -1146,7 +1149,7 @@
 				},
 				"connector_key": "anthropic-live",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/anthropic-live",
-				"version": "0.3.30",
+				"version": "0.3.31",
 				"display_name": "Claude (Live Session)",
 				"brand": {
 					"icon": "icon.svg",
@@ -1229,7 +1232,8 @@
 								},
 								"create_time": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"update_time": {
 									"type": ["string", "null"],
@@ -3819,7 +3823,7 @@
 				},
 				"connector_key": "character-ai",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/character-ai",
-				"version": "0.1.16",
+				"version": "0.1.17",
 				"display_name": "Character.AI",
 				"brand": {
 					"icon": "icon.svg",
@@ -3893,7 +3897,8 @@
 								},
 								"create_time": {
 									"type": "string",
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"last_interaction_time": {
 									"type": ["string", "null"],
@@ -4093,7 +4098,7 @@
 				},
 				"connector_key": "chase",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/chase",
-				"version": "0.2.33",
+				"version": "0.2.34",
 				"display_name": "Chase",
 				"brand": {
 					"icon": "icon.svg",
@@ -4418,7 +4423,8 @@
 								},
 								"activity_date": {
 									"type": "string",
-									"format": "date"
+									"format": "date",
+									"x_pdpp_role": "event-time"
 								},
 								"posted_date": {
 									"type": ["string", "null"],
@@ -4708,7 +4714,7 @@
 				},
 				"connector_key": "chatgpt",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/chatgpt",
-				"version": "0.3.29",
+				"version": "0.3.30",
 				"protocol_capabilities": ["BLOB"],
 				"display_name": "ChatGPT",
 				"brand": {
@@ -4782,7 +4788,8 @@
 								},
 								"update_time": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"is_archived": {
 									"type": ["boolean", "null"]
@@ -4893,7 +4900,8 @@
 								},
 								"create_time": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"finish_reason": {
 									"type": ["string", "null"]
@@ -6331,7 +6339,7 @@
 				},
 				"connector_key": "claude-code",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/claude-code",
-				"version": "0.3.37",
+				"version": "0.3.38",
 				"display_name": "Claude Code",
 				"brand": {
 					"icon": "icon.svg",
@@ -6933,8 +6941,7 @@
 								},
 								"first_session_date": {
 									"type": ["string", "null"],
-									"format": "date-time",
-									"x_pdpp_role": "event-time"
+									"format": "date-time"
 								},
 								"last_computed_date": {
 									"type": ["string", "null"],
@@ -7110,8 +7117,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -7172,8 +7178,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -7234,8 +7239,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -7296,8 +7300,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -7437,7 +7440,7 @@
 				},
 				"connector_key": "codex",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/codex",
-				"version": "0.3.22",
+				"version": "0.3.23",
 				"display_name": "OpenAI Codex CLI",
 				"brand": {
 					"icon": "icon.svg",
@@ -7792,8 +7795,7 @@
 									"type": ["string", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								}
 							},
 							"required": ["id", "ruleset", "rule_text", "rule_index"]
@@ -7962,8 +7964,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -8024,8 +8025,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -8086,8 +8086,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -8148,8 +8147,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -8210,8 +8208,7 @@
 									"type": ["integer", "null"]
 								},
 								"mtime_epoch": {
-									"type": ["integer", "null"],
-									"x_pdpp_role": "event-time"
+									"type": ["integer", "null"]
 								},
 								"classification": {
 									"type": "string"
@@ -8842,7 +8839,7 @@
 				},
 				"connector_key": "discord-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/discord-browser",
-				"version": "0.1.27",
+				"version": "0.1.28",
 				"display_name": "Discord (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -8948,8 +8945,7 @@
 								"created_at": {
 									"type": "string",
 									"format": "date-time",
-									"description": "When the account was created, derived from the user id.",
-									"x_pdpp_role": "event-time"
+									"description": "When the account was created, derived from the user id."
 								}
 							},
 							"required": ["id", "username", "created_at"]
@@ -9522,7 +9518,7 @@
 				},
 				"connector_key": "facebook",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/facebook",
-				"version": "0.1.19",
+				"version": "0.1.20",
 				"display_name": "Facebook",
 				"brand": {
 					"icon": "icon.svg",
@@ -9637,7 +9633,8 @@
 								},
 								"create_time": {
 									"type": "string",
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"text": {
 									"type": ["string", "null"],
@@ -9814,7 +9811,8 @@
 								},
 								"time": {
 									"type": "string",
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"title": {
 									"type": ["string", "null"],
@@ -9879,7 +9877,8 @@
 								},
 								"time": {
 									"type": "string",
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"title": {
 									"type": ["string", "null"],
@@ -10942,7 +10941,7 @@
 				},
 				"connector_key": "github",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/github",
-				"version": "0.7.10",
+				"version": "0.7.11",
 				"display_name": "GitHub",
 				"brand": {
 					"icon": "icon.svg",
@@ -11048,8 +11047,7 @@
 								},
 								"created_at": {
 									"type": ["string", "null"],
-									"format": "date-time",
-									"x_pdpp_role": "event-time"
+									"format": "date-time"
 								},
 								"updated_at": {
 									"type": ["string", "null"],
@@ -12779,7 +12777,7 @@
 				},
 				"connector_key": "gmail",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/gmail",
-				"version": "0.2.37",
+				"version": "0.2.38",
 				"display_name": "Gmail",
 				"brand": {
 					"icon": "icon.svg",
@@ -12896,8 +12894,7 @@
 								"date": {
 									"type": ["string", "null"],
 									"format": "date-time",
-									"x_pdpp_type": "timestamp",
-									"x_pdpp_role": "event-time"
+									"x_pdpp_type": "timestamp"
 								},
 								"received_at": {
 									"type": "string",
@@ -13217,7 +13214,8 @@
 								},
 								"message_received_at": {
 									"type": ["string", "null"],
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"body_text": {
 									"type": ["string", "null"],
@@ -13321,7 +13319,8 @@
 								},
 								"message_received_at": {
 									"type": "string",
-									"format": "date-time"
+									"format": "date-time",
+									"x_pdpp_role": "event-time"
 								},
 								"blob_ref": {
 									"type": ["object", "null"],
@@ -14255,7 +14254,7 @@
 				},
 				"connector_key": "google-maps-data-portability",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/google-maps-data-portability",
-				"version": "0.1.27",
+				"version": "0.1.28",
 				"display_name": "Google Maps Data Portability",
 				"brand": {
 					"icon": "icon.svg",
@@ -14441,8 +14440,7 @@
 								},
 								"start_time": {
 									"type": ["string", "null"],
-									"format": "date-time",
-									"x_pdpp_role": "event-time"
+									"format": "date-time"
 								},
 								"export_time": {
 									"type": ["string", "null"],
@@ -16678,7 +16676,7 @@
 				},
 				"connector_key": "instinct",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/instinct",
-				"version": "0.1.17",
+				"version": "0.1.18",
 				"display_name": "Instinct",
 				"brand": {
 					"icon": "icon.svg",
@@ -16947,6 +16945,7 @@
 									"description": "Per-service grants inside this connection, each as {service_id, label, connected, read_only, notification_issue}. Google Workspace only."
 								},
 								"connected_at": {
+									"x_pdpp_role": "event-time",
 									"type": ["string", "null"],
 									"format": "date-time",
 									"description": "When the connection was made, as Instinct reports it (ISO 8601). Instinct reports it only for the local iMessage relay; null for every other connection."
@@ -16979,7 +16978,8 @@
 							},
 							"aggregations": {
 								"count": true,
-								"group_by": ["provider"]
+								"group_by": ["provider"],
+								"group_by_time": ["connected_at"]
 							}
 						},
 						"coverage_strategy": "full_inventory",
@@ -20947,7 +20947,7 @@
 				},
 				"connector_key": "perplexity",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/perplexity",
-				"version": "0.1.17",
+				"version": "0.1.18",
 				"display_name": "Perplexity (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -21023,6 +21023,7 @@
 									"description": "The display model that answered, as the library shows it."
 								},
 								"create_time": {
+									"x_pdpp_role": "event-time",
 									"type": ["string", "null"],
 									"format": "date-time",
 									"description": "When the thread was created, taken from its first entry's creation time while the thread's entries are being read. Null on a conversations-only run or when the thread has no readable entry, because the list endpoint carries no creation time."
@@ -22468,7 +22469,7 @@
 				},
 				"connector_key": "reddit",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/reddit",
-				"version": "0.4.17",
+				"version": "0.4.18",
 				"display_name": "Reddit",
 				"brand": {
 					"icon": "icon.svg",
@@ -22593,6 +22594,7 @@
 									"type": ["boolean", "null"]
 								},
 								"created_utc": {
+									"x_pdpp_role": "event-time",
 									"type": "string",
 									"format": "date-time"
 								}
@@ -22719,6 +22721,7 @@
 									"type": ["string", "null"]
 								},
 								"created_utc": {
+									"x_pdpp_role": "event-time",
 									"type": "string",
 									"format": "date-time"
 								}
@@ -27013,7 +27016,7 @@
 				},
 				"connector_key": "steam",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/steam",
-				"version": "0.1.31",
+				"version": "0.1.32",
 				"display_name": "Steam",
 				"brand": {
 					"icon": "icon.svg",
@@ -27290,6 +27293,7 @@
 									"type": ["string", "null"]
 								},
 								"rtime_last_played": {
+									"x_pdpp_role": "event-time",
 									"type": ["integer", "null"]
 								}
 							},
@@ -27331,6 +27335,7 @@
 									"x_pdpp_role": "secondary"
 								},
 								"friend_since": {
+									"x_pdpp_role": "event-time",
 									"type": "integer",
 									"description": "Unix epoch seconds, as returned by Steam's GetFriendList. Not named *_at because it is raw epoch seconds, not ISO-8601 (see the profile stream's timecreated/lastlogoff for the same convention)."
 								},
@@ -27814,7 +27819,7 @@
 				},
 				"connector_key": "tiktok",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/tiktok",
-				"version": "0.3.22",
+				"version": "0.3.23",
 				"display_name": "TikTok (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -27923,8 +27928,7 @@
 								"created_at": {
 									"type": ["string", "null"],
 									"format": "date-time",
-									"description": "When the account was created, in UTC.",
-									"x_pdpp_role": "event-time"
+									"description": "When the account was created, in UTC."
 								}
 							},
 							"required": [
@@ -28965,7 +28969,7 @@
 				},
 				"connector_key": "usaa",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/usaa",
-				"version": "0.2.33",
+				"version": "0.2.34",
 				"display_name": "USAA",
 				"brand": {
 					"icon": "icon.svg",
@@ -29096,8 +29100,7 @@
 								},
 								"observed_on": {
 									"type": "string",
-									"format": "date",
-									"x_pdpp_role": "event-time"
+									"format": "date"
 								},
 								"balance_cents": {
 									"x_pdpp_type": "currency_minor_units",
@@ -29514,8 +29517,7 @@
 								},
 								"observed_on": {
 									"type": "string",
-									"format": "date",
-									"x_pdpp_role": "event-time"
+									"format": "date"
 								},
 								"current_balance_cents": {
 									"x_pdpp_type": "currency_minor_units",
@@ -30038,7 +30040,7 @@
 				},
 				"connector_key": "whatsapp",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/whatsapp",
-				"version": "0.2.34",
+				"version": "0.2.35",
 				"display_name": "WhatsApp (chat export)",
 				"brand": {
 					"icon": "icon.svg",
@@ -30144,8 +30146,7 @@
 								},
 								"first_message_date": {
 									"type": ["string", "null"],
-									"format": "date-time",
-									"x_pdpp_role": "event-time"
+									"format": "date-time"
 								},
 								"last_message_date": {
 									"type": ["string", "null"],
@@ -30365,7 +30366,7 @@
 				},
 				"connector_key": "whatsapp-web",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/whatsapp-web",
-				"version": "0.1.18",
+				"version": "0.1.19",
 				"display_name": "WhatsApp (web)",
 				"brand": {
 					"icon": "icon.svg",
@@ -30750,8 +30751,7 @@
 								"created_at": {
 									"type": ["string", "null"],
 									"format": "date-time",
-									"description": "The time the group was created.",
-									"x_pdpp_role": "event-time"
+									"description": "The time the group was created."
 								},
 								"owner": {
 									"type": ["string", "null"],
@@ -32123,7 +32123,7 @@
 				},
 				"connector_key": "x-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/x-browser",
-				"version": "0.1.30",
+				"version": "0.1.31",
 				"display_name": "X (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -32289,6 +32289,7 @@
 									"description": "What the post is: an original post, a reply to another post, a quote of another post, or a repost. A reply that also quotes is a reply."
 								},
 								"created_at": {
+									"x_pdpp_role": "event-time",
 									"type": "string",
 									"description": "When the post was created, ISO-8601 UTC.",
 									"format": "date-time"
@@ -34235,7 +34236,7 @@
 				},
 				"connector_key": "youtube",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/youtube",
-				"version": "0.2.63",
+				"version": "0.2.64",
 				"mobile": {
 					"pageshim": {
 						"entry": "youtube.ts",
@@ -34703,6 +34704,7 @@
 									"description": "Current zero-based position on the observed browser history page, newest first; position can change when videos are re-watched or history changes."
 								},
 								"watched_date": {
+									"x_pdpp_role": "event-time",
 									"type": ["string", "null"],
 									"format": "date",
 									"description": "Day from the browser section header; null when unrecognized."
@@ -34731,6 +34733,10 @@
 							},
 							"range_filters": {
 								"watched_date": ["gte", "gt", "lte", "lt"]
+							},
+							"aggregations": {
+								"count": true,
+								"group_by_time": ["watched_date"]
 							}
 						},
 						"coverage_strategy": "checkpoint_window",

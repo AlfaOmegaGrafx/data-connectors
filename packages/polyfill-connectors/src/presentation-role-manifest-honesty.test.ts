@@ -66,6 +66,8 @@ const ROLELESS_STREAMS = new Set([
 	"reddit.downvoted_stats",
 	"reddit.hidden_stats",
 	"slack.dm_read_states",
+	"usaa.account_stats",
+	"claude-code.usage",
 ]);
 
 function schemaTypes(schema: JsonSchema): string[] {

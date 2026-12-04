@@ -9,7 +9,7 @@
 	},
 	"connector_key": "chase",
 	"manifest_uri": "https://registry.pdpp.dev/connectors/chase",
-	"version": "0.2.33",
+	"version": "0.2.34",
 	"display_name": "Chase",
 	"brand": {
 		"icon": "icon.svg",
@@ -327,7 +327,8 @@
 					},
 					"activity_date": {
 						"type": "string",
-						"format": "date"
+						"format": "date",
+						"x_pdpp_role": "event-time"
 					},
 					"posted_date": {
 						"type": ["string", "null"],
