@@ -167,7 +167,7 @@ test("decodeBase64Text: rejects noncanonical padding bits rather than aliasing v
 
 test("epochMsToIso: refuses a finite timestamp outside the Date range", () => {
 	const endpoint = 8_640_000_000_000_000;
-	assert.equal(epochMsToIso(endpoint), "+275760-09-13T00:00:00.000Z");
+	assert.equal(epochMsToIso(endpoint), null);
 	assert.equal(epochMsToIso(endpoint + 1), null);
 });
 
@@ -732,6 +732,22 @@ test("readNoteRecord: an explicit epoch zero wins over record metadata", async (
 	const result = await readNoteRecord(record);
 	assert.equal(result.record?.created_at, "1970-01-01T00:00:00.000Z");
 	assert.equal(result.unavailableFields.some(({ field }) => field === "created_at"), false);
+});
+
+test("readNoteRecord: dates beyond four-digit schema years are withheld without losing the note", async () => {
+	const boundary = Date.UTC(10_000, 0, 1);
+	const result = await readNoteRecord({
+		recordName: "synthetic-date-boundary",
+		recordType: "Note",
+		fields: {
+			CreationDate: { value: boundary - 1 },
+			ModificationDate: { value: boundary },
+		},
+	});
+	assert.equal(result.record?.created_at, "9999-12-31T23:59:59.999Z");
+	assert.equal(result.record?.modified_at, null);
+	assert.ok(result.unavailableFields.some(({ field, reason }) =>
+		field === "modified_at" && reason === "invalid_timestamp"));
 });
 
 test("readNoteRecord: a malformed explicit timestamp is not replaced by valid metadata", async () => {
