@@ -103,6 +103,10 @@ import {
 	type SessionCheckpointFn,
 } from "./session-establish.ts";
 import {
+	normalizeRequestedScopes,
+	StreamCoverageObserver,
+} from "./stream-coverage.ts";
+import {
 	assertValidConnectorErrorCode,
 	TerminalError,
 	type TerminalErrorDetails,
@@ -1019,6 +1023,8 @@ export function runConnector(config: RunConnectorConfig): void {
 		: undefined;
 
 	const timeRangeFieldFor = consentTimeFieldResolver(name, timeRangeField);
+	// Set once START names the requested streams; reads every message sent.
+	let streamCoverage: StreamCoverageObserver | undefined;
 
 	// Capture session: null unless PDPP_CAPTURE_FIXTURES=1.
 	const capture = createCaptureSession(name);
@@ -1027,7 +1033,9 @@ export function runConnector(config: RunConnectorConfig): void {
 	const rl = createInterface({ input: process.stdin, terminal: false });
 
 	// Wraps stdout write with backpressure. RECORD messages auto-captured.
-	const emit = (msg: EmittedMessage): Promise<void> => {
+	const emit = (sent: EmittedMessage): Promise<void> => {
+		const msg = streamCoverage?.withoutBoundedClaim(sent) ?? sent;
+		streamCoverage?.observe(msg);
 		if (capture && msg.type === "RECORD") {
 			capture.recordRecord(msg);
 		}
@@ -1393,7 +1401,12 @@ export function runConnector(config: RunConnectorConfig): void {
 
 	async function run(): Promise<void> {
 		const startMsg = await parseStart(readStart);
-		const scopeRequested = buildRequested(startMsg);
+		const scopeRequested = buildRequested(startMsg, name);
+		const coverage = new StreamCoverageObserver(
+			scopeRequested,
+			startMsg.recovery_only === true,
+		);
+		streamCoverage = coverage;
 		// §5.1: a bounded stream with no timestamp consent field cannot apply
 		// the bound. Report it and withhold it from collection rather than
 		// returning an empty success. The emitter keeps the full scope, so a
@@ -1419,7 +1432,7 @@ export function runConnector(config: RunConnectorConfig): void {
 		if (requested.size === 0) {
 			// Every requested stream was skipped: nothing to collect, so the
 			// run ends here without opening a session.
-			await emit({ type: "DONE", status: "succeeded", records_emitted: 0 });
+			await emit(succeededDone(0, []));
 			flushAndExit(0);
 			return;
 		}
@@ -1568,7 +1581,12 @@ export function runConnector(config: RunConnectorConfig): void {
 			);
 			return;
 		}
-		await finalizeRun(emitRecord.counters, progress, emit);
+		await finalizeRun(
+			emitRecord.counters,
+			coverage.finish(emitRecord.withheldAtOrAfterUntil).covered,
+			progress,
+			emit,
+		);
 		flushAndExit(0);
 	}
 }
@@ -1636,10 +1654,18 @@ export function consentTimeFieldResolver(
 	});
 }
 
-/** Build the requested-streams map; the runtime requires at least one stream. */
-function buildRequested(startMsg: StartMessage): Map<string, StreamScope> {
-	const requested = new Map<string, StreamScope>(
-		(startMsg.scope.streams ?? []).map((s) => [s.name, s]),
+/** Validate the incoming selection before a duplicate or foreign name reaches collection. */
+function buildRequested(
+	startMsg: StartMessage,
+	connector: string,
+): Map<string, StreamScope> {
+	const key = connector.replaceAll("-", "_");
+	const streams = Object.hasOwn(CONSENT_TIME_FIELDS, key)
+		? CONSENT_TIME_FIELDS[key]
+		: undefined;
+	const requested = normalizeRequestedScopes(
+		startMsg.scope.streams ?? [],
+		streams && new Set(Object.keys(streams)),
 	);
 	if (requested.size === 0) {
 		throw new TerminalError("START.scope.streams is required");
@@ -2699,6 +2725,22 @@ function attachBrowserDisconnectedDiagnostic(
 	};
 }
 
+/**
+ * The succeeded DONE. `covered` names the requested streams this run covered
+ * (src/stream-coverage.ts); a host holds back every requested stream left out.
+ */
+function succeededDone(
+	recordsEmitted: number,
+	covered: string[],
+): Extract<EmittedMessage, { type: "DONE" }> & { covered: string[] } {
+	return {
+		type: "DONE",
+		status: "succeeded",
+		records_emitted: recordsEmitted,
+		covered,
+	};
+}
+
 /** Emit the final PROGRESS summary (if any skips) and the succeeded DONE. */
 async function finalizeRun(
 	counters: {
@@ -2706,6 +2748,7 @@ async function finalizeRun(
 		totalSkipped: number;
 		totalAnomalous?: number;
 	},
+	covered: string[],
 	progress: BaseCollectContext["progress"],
 	emit: (msg: EmittedMessage) => Promise<void>,
 ): Promise<void> {
@@ -2726,11 +2769,7 @@ async function finalizeRun(
 			records: counters.totalAnomalous,
 		});
 	}
-	await emit({
-		type: "DONE",
-		status: "succeeded",
-		records_emitted: counters.totalEmitted,
-	});
+	await emit(succeededDone(counters.totalEmitted, covered));
 }
 
 // ─── Browser-mode helpers ──────────────────────────────────────────────

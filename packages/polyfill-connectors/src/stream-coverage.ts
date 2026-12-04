@@ -215,6 +215,27 @@ export class StreamCoverageObserver {
 		}
 	}
 
+	/**
+	 * A whole-stream report for a bounded stream, without its whole-stream
+	 * flag: a host that reads the report itself must not take a scoped read
+	 * as the whole list.
+	 */
+	withoutBoundedClaim<T extends { type: string }>(sent: T): T {
+		const message = sent as unknown as Message;
+		if (
+			message.type !== "DETAIL_COVERAGE" ||
+			!Object.hasOwn(message, "whole_stream") ||
+			typeof message.stream !== "string"
+		)
+			return sent;
+		const facts = this.facts.get(message.stream);
+		const scope = this.requested.get(message.stream);
+		if (!facts || !scope) return sent;
+		if (!facts.bounded && !isBoundedStreamScope(scope)) return sent;
+		const { whole_stream: _claim, ...receipt } = message;
+		return receipt as unknown as T;
+	}
+
 	finish(withheld?: ReadonlySet<string>): {
 		covered: string[];
 		wholeStreamEvidence: Record<string, WholeStreamEvidence>;
