@@ -130,6 +130,7 @@
 	],
 	"reason_display_messages": {
 		"ics_fetch_failed": "We couldn't download the calendar feed",
+		"invalid_record": "We skipped calendar events without a usable start time or UID",
 		"no_calendar_sources": "No calendars are configured to import from"
 	}
 }

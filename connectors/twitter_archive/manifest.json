@@ -171,6 +171,7 @@
 		}
 	],
 	"reason_display_messages": {
-		"archive_not_found": "We couldn't find an export archive to read"
+		"archive_not_found": "We couldn't find an export archive to read",
+		"invalid_record": "We skipped archive entries that could not be read"
 	}
 }

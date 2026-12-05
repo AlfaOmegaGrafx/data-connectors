@@ -416,6 +416,7 @@ async function collectViewingActivity(
 			type: "SKIP_RESULT",
 			stream,
 			reason: "csv_parse_error",
+			recovery_hint: { action: "retry_on_connector_upgrade", retryable: false },
 			message: `Skipped ${skippedCount} of ${rows.length} Netflix viewing history rows because they could not be read.`,
 		});
 	}
