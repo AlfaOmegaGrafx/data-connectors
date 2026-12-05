@@ -426,7 +426,7 @@ test("collectAllStreams: order_items only, one unreadable order row holds item c
 	assert.ok(coverage, "order_items emits a self-coverage message");
 	if (coverage?.type !== "DETAIL_COVERAGE") return;
 	assert.ok(
-		coverage.considered > coverage.covered,
+		(coverage.considered ?? 0) > (coverage.covered ?? 0),
 		"an unreadable order must leave item coverage partial, never 0 of 0",
 	);
 	assert.ok(
