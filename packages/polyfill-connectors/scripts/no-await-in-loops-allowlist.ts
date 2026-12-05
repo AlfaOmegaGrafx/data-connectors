@@ -3156,6 +3156,13 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 			note: "collectGroupMessages(): loop body mutates shared considered/nextCursors accumulators the next iteration reads",
 		},
 		{
+			path: "connectors/groupme/stream-coverage.test.ts",
+			line: 1231,
+			column: 3,
+			category: "test_assertion_sequencing",
+			note: "short direct-message page cases: each case stubs the shared fetch and asserts its own emitted messages in order",
+		},
+		{
 			path: "connectors/heb/index.ts",
 			line: 501,
 			column: 13,
@@ -4197,6 +4204,13 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 			column: 5,
 			category: "ordered_protocol_emission",
 			note: "emitRecord(): Collection Profile protocol emission requiring in-order delivery",
+		},
+		{
+			path: "connectors/pocket/kx_bh_data_connectors_connectors_pocket_9697a759_r1127h3.test.ts",
+			line: 180,
+			column: 3,
+			category: "test_assertion_sequencing",
+			note: "keyed and array list shapes: each case awaits its own rejection and asserts no events were emitted",
 		},
 		{
 			path: "connectors/reddit/index.ts",
