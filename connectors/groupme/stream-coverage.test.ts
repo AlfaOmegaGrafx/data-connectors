@@ -1219,6 +1219,57 @@ test("collect(): an unproven direct-message history emits a skip and no full-sca
 	}
 });
 
+test("a short non-empty direct-message page below the reported count stays unproven", async () => {
+	for (const count of [3, 1]) {
+	const emitted: string[] = [];
+	const restore = stubFetchSequence([
+		{ body: { response: [directChat()] } },
+		{ body: { response: { count, direct_messages: [directMessage({ id: "short-one" })] } } },
+	]);
+	try {
+		const messages: EmittedMessage[] = [];
+		await collect({
+			state: {},
+			requested: new Map<string, StreamScope>([
+				["direct_chat_messages", { name: "direct_chat_messages" }],
+			]),
+			credentials: { GROUPME_ACCESS_TOKEN: TOKEN },
+			emit: (message: EmittedMessage) => {
+				messages.push(message);
+				return Promise.resolve();
+			},
+			emitRecord: async (stream) => {
+				emitted.push(stream);
+			},
+			progress: async () => {
+				await Promise.resolve();
+			},
+			assist: async () => "",
+			capture: null,
+			completeAssistance: async () => {
+				await Promise.resolve();
+			},
+			detailGaps: [],
+			emittedAt: new Date().toISOString(),
+			requestDetailGapPage: async () => [],
+			scope: {
+				streams: [{ name: "direct_chat_messages" }],
+			},
+			sendInteraction: async () => ({}) as never,
+		} satisfies CollectContext);
+		assert.deepEqual(emitted, ["direct_chat_messages"]);
+		const isCovered = messages.some((m) => m.type === "DETAIL_COVERAGE" && m.stream === "direct_chat_messages");
+		assert.equal(isCovered, count === 1);
+		const skipped = messages.some((m) =>
+			m.type === "SKIP_RESULT" && m.stream === "direct_chat_messages" &&
+			m.reason === "history_ended_before_provider_count" && /2 message/.test(m.message ?? ""));
+		assert.equal(skipped, count === 3);
+	} finally {
+		restore();
+	}
+	}
+});
+
 test("collectDirectChatMessages: uses the direct-message endpoint keyed by the other user", async () => {
 	const original = globalThis.fetch;
 	const urls: URL[] = [];

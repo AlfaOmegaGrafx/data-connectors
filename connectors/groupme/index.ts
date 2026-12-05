@@ -2183,9 +2183,9 @@ async function collectDirectChatMessagesForChat(
 		}
 
 		if (messages.length < PAGE_SIZE) {
-			return { totalSeen, newestMessageId: undefined, unprovenBoundary: false };
+			const unaccounted = Math.max(0, (Number.isSafeInteger(resp.count) ? resp.count : 0) - providerRowsSeen);
+			return { totalSeen, newestMessageId: undefined, unprovenBoundary: unaccounted > 0, unaccounted };
 		}
-
 		const nextBeforeId = messages.at(-1)?.id;
 		if (!nextBeforeId || usedCursors.has(nextBeforeId)) {
 			throw new NonProgressError(chatId, "backward", beforeId ?? "(start)");
@@ -2884,7 +2884,7 @@ export async function collect(
 				type: "SKIP_RESULT",
 				stream: "direct_chat_messages",
 				reason: "history_ended_before_provider_count",
-				message: `GroupMe returned an empty page before direct-message history could be verified; ${directChatMessagesOutcome.unaccounted ?? 0} message(s) in GroupMe's total were not served.`,
+				message: `GroupMe stopped serving pages before direct-message history could be verified; ${directChatMessagesOutcome.unaccounted ?? 0} message(s) in GroupMe's total were not served.`,
 			});
 		} else {
 			await emit(
