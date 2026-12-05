@@ -320,7 +320,8 @@ export async function collectAllStreams(
 		await emit({
 			type: "PROGRESS",
 			stream: "order_items",
-			message: "Skipped an order DoorDash returned without an ID; its items could not be read",
+			message:
+				"Skipped an order DoorDash returned without an ID; its items could not be read",
 		});
 	}
 

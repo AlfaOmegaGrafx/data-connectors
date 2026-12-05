@@ -2143,7 +2143,8 @@ async function collectDirectChatMessagesForChat(
 			// reaching everything the total implies.
 			const unaccounted = Math.max(
 				0,
-				(Number.isSafeInteger(resp.count) ? resp.count : 0) - providerMessageIds.size,
+				(Number.isSafeInteger(resp.count) ? resp.count : 0) -
+					providerMessageIds.size,
 			);
 			return {
 				totalSeen,
@@ -2166,7 +2167,8 @@ async function collectDirectChatMessagesForChat(
 		const { inScope } = applySinceBoundToPage(messages, sinceEpochSeconds);
 		// Boundary overlap does not prove that another message was served.
 		for (const { id } of messages) {
-			if (typeof id === "string" && id.trim().length > 0) providerMessageIds.add(id);
+			if (typeof id === "string" && id.trim().length > 0)
+				providerMessageIds.add(id);
 		}
 		totalSeen += inScope.length;
 		await progressWithSignals("Fetched direct messages page", {
@@ -2191,9 +2193,15 @@ async function collectDirectChatMessagesForChat(
 		if (messages.length < PAGE_SIZE) {
 			const unaccounted = Math.max(
 				0,
-				(Number.isSafeInteger(resp.count) ? resp.count : 0) - providerMessageIds.size,
+				(Number.isSafeInteger(resp.count) ? resp.count : 0) -
+					providerMessageIds.size,
 			);
-			return { totalSeen, newestMessageId: undefined, unprovenBoundary: unaccounted > 0, unaccounted };
+			return {
+				totalSeen,
+				newestMessageId: undefined,
+				unprovenBoundary: unaccounted > 0,
+				unaccounted,
+			};
 		}
 		const nextBeforeId = messages.at(-1)?.id;
 		if (!nextBeforeId || usedCursors.has(nextBeforeId)) {
