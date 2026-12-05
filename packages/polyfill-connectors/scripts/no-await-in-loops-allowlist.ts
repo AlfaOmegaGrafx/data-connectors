@@ -4795,10 +4795,17 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 		},
 		{
 			path: "connectors/strava_browser/index.test.ts",
-			line: 989,
+			line: 1006,
 			column: 3,
 			category: "test_assertion_sequencing",
 			note: "Each synthetic backfill run consumes the prior run's queue checkpoint before asserting the next 100-record batch.",
+		},
+		{
+			path: "connectors/strava_browser/index.test.ts",
+			line: 799,
+			column: 3,
+			category: "test_assertion_sequencing",
+			note: "Run the unreadable and readable synthetic first scans separately before asserting each cursor outcome.",
 		},
 		{
 			path: "connectors/strava_browser/index.ts",
