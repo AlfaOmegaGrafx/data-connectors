@@ -135,11 +135,11 @@ async function fetchPocketPage(
 	const list = data?.list;
 	if (!list || typeof list !== "object")
 		throw new Error("pocket_malformed_response");
-	if (Array.isArray(list)) {
-		if (!list.every(isPocketItem)) throw new Error("pocket_malformed_response");
-		return list;
-	}
-	return Object.values(list);
+	const items = Array.isArray(list) ? list : Object.values(list);
+	// Validate the whole page before collection can emit records or advance state.
+	if (!items.every(isPocketItem))
+		throw new Error("pocket_malformed_response");
+	return items;
 }
 
 runConnector({

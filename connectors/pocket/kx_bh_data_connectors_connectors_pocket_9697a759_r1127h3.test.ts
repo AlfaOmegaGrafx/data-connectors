@@ -54,11 +54,11 @@ interface CursorFixtureConfig {
 async function collectResponse(
 	response: unknown,
 	events: CursorFixtureEvent[] = [],
+	records: { id: string }[] = [],
 ) {
 	const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
 	const collector = source.slice(source.indexOf("interface PocketAuthor"));
 	const capture: { config?: CursorFixtureConfig } = {};
-	const records: { id: string }[] = [];
 	runInNewContext(stripTypeScriptTypes(collector), {
 		fetch: async () => ({
 			ok: true,
@@ -169,4 +169,22 @@ test("only a usable empty list finishes without items", async () => {
 			assert.equal(events.length, 0);
 		}),
 	);
+});
+
+test("a keyed item without an id is rejected before any event", async () => {
+	const valid = { item_id: "good", status: "0", time_updated: "1700000000" };
+	const bad = { status: "0", time_updated: "1900000000" };
+	for (const list of [{ bad }, { good: valid, bad }]) {
+		const events: CursorFixtureEvent[] = [];
+		const records: { id: string }[] = [];
+		await assert.rejects(
+			collectResponse({ list }, events, records),
+			/pocket_malformed_response/u,
+		);
+		assert.equal(events.length, 0);
+		assert.equal(records.length, 0);
+	}
+	const control = await collectResponse({ list: { good: valid } });
+	assert.equal(control.records[0]?.id, "good");
+	assert.equal(control.events[0]?.cursor.last_time_updated_unix, 1700000000);
 });
