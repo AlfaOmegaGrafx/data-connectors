@@ -3436,6 +3436,13 @@ export const NO_AWAIT_IN_LOOPS_ALLOWLIST: readonly NoAwaitInLoopsAllowlistEntry[
 			note: "emitErrorSkipResults(): Collection Profile protocol emission requiring in-order delivery",
 		},
 		{
+			path: "connectors/jellyfin/authenticate-by-name.test.ts",
+			line: 488,
+			column: 4,
+			category: "test_assertion_sequencing",
+			note: "Each auth response mode runs the connector with isolated server state before its recovery assertion.",
+		},
+		{
 			path: "connectors/linkedin/index.ts",
 			line: 291,
 			column: 18,

@@ -355,7 +355,7 @@ async function jellyfinRequest<T>(
 				return JSON.parse(retryResult.value.body) as T;
 			}
 		}
-		throw new Error("jellyfin_auth_failed");
+		throw rejectedCredentialFailure();
 	}
 	if (result.value.status < 200 || result.value.status >= 300) {
 		throw new Error(`jellyfin_http_${String(result.value.status)}`);
@@ -440,7 +440,7 @@ async function authenticateByName(
 	);
 
 	if (result.value.status === 401 || result.value.status === 403) {
-		throw new Error("jellyfin_auth_failed");
+		throw rejectedCredentialFailure();
 	}
 	if (result.value.status < 200 || result.value.status >= 300) {
 		throw new Error(`jellyfin_http_${String(result.value.status)}`);
@@ -1059,6 +1059,22 @@ async function collectItems(
 }
 
 /** Map a collect() failure to a SKIP_RESULT reason for both streams. */
+const REJECTED_CREDENTIAL_RECOVERY = {
+	action: "refresh_credentials",
+	retryable: false,
+} as const;
+
+function rejectedCredentialFailure(): Error {
+	return createConnectorFailure(
+		"jellyfin_auth_failed",
+		"jellyfin_auth_failed",
+		{
+			retryable: false,
+			recoveryHint: REJECTED_CREDENTIAL_RECOVERY,
+		},
+	);
+}
+
 function skipReasonFor(message: string): { reason: string; message: string } {
 	if (message === "jellyfin_auth_failed") {
 		return {
@@ -1097,8 +1113,22 @@ async function emitErrorSkipResults(
 ): Promise<void> {
 	const message = error instanceof Error ? error.message : String(error);
 	const { reason, message: skipMessage } = skipReasonFor(message);
+	const recoveryHint =
+		error instanceof Error
+			? (
+					error as Error & {
+						recoveryHint?: { action: string; retryable?: boolean };
+					}
+				).recoveryHint
+			: undefined;
 	for (const stream of ["libraries", "items"]) {
-		await emit({ type: "SKIP_RESULT", stream, reason, message: skipMessage });
+		await emit({
+			type: "SKIP_RESULT",
+			stream,
+			reason,
+			message: skipMessage,
+			...(recoveryHint === undefined ? {} : { recovery_hint: recoveryHint }),
+		});
 	}
 }
 
@@ -1151,12 +1181,21 @@ async function resolveConnection(
 			));
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
+			const recoveryHint =
+				err instanceof Error
+					? (
+							err as Error & {
+								recoveryHint?: { action: string; retryable?: boolean };
+							}
+						).recoveryHint
+					: undefined;
 			throw createConnectorFailure(
 				"jellyfin_session_failed",
 				`jellyfin_session_failed: ${message}`,
 				{
 					cause: err,
 					retryable: false,
+					...(recoveryHint === undefined ? {} : { recoveryHint }),
 				},
 			);
 		}
