@@ -309,6 +309,21 @@ export async function collectAllStreams(
 		});
 	}
 
+	if (wantsItems && invalidMembers > 0) {
+		// An order row with no ID cannot be split into items, so its items are
+		// unknown. Say so for the child stream too, instead of letting item
+		// coverage read as a complete (or empty) history.
+		connectorDiagnostic("doordash", "shape_check_failed", {
+			stream: "order_items",
+			reason: "order node missing orderUuid",
+		});
+		await emit({
+			type: "PROGRESS",
+			stream: "order_items",
+			message: "Skipped an order DoorDash returned without an ID; its items could not be read",
+		});
+	}
+
 	for (const node of nodes) {
 		const order = orderRecord(node);
 		if (!order) {
@@ -430,7 +445,8 @@ export async function collectAllStreams(
 				stateStream: "order_items",
 				requiredKeys: [],
 				hydratedKeys: [],
-				considered: itemsConsidered,
+				// Each unreadable order holds at least one unknown item.
+				considered: itemsConsidered + invalidMembers,
 				covered: itemsCovered,
 			}),
 		);

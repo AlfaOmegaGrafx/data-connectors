@@ -395,6 +395,49 @@ test("collectAllStreams: malformed list members hold order coverage partial", as
 	assert.equal(coverage.covered, 1);
 });
 
+test("collectAllStreams: order_items only, one unreadable order row holds item coverage partial", async () => {
+	const harness = makeRecordingEmit(validateRecord);
+	const malformedWithItems = {
+		data: {
+			consumer: {
+				orders: [
+					{
+						store: null,
+						orderItems: [{ id: "item-1", name: "Burrito", quantity: 1 }],
+					},
+				],
+			},
+		},
+	};
+	await collectAllStreams(
+		makeCtx(
+			harness,
+			["order_items"],
+			capturePage([{ body: malformedWithItems }, "none"]),
+		),
+		async () => undefined,
+	);
+
+	assert.equal(harness.emitted.length, 0);
+	const coverage = harness.protocolMessages.find(
+		(message) =>
+			message.type === "DETAIL_COVERAGE" && message.stream === "order_items",
+	);
+	assert.ok(coverage, "order_items emits a self-coverage message");
+	if (coverage?.type !== "DETAIL_COVERAGE") return;
+	assert.ok(
+		coverage.considered > coverage.covered,
+		"an unreadable order must leave item coverage partial, never 0 of 0",
+	);
+	assert.ok(
+		harness.protocolMessages.some(
+			(message) =>
+				message.type === "PROGRESS" && message.stream === "order_items",
+		),
+		"order_items reports the skipped order",
+	);
+});
+
 // ─── collectAllStreams: scope filtering + RECORD/split behavior ─────────
 
 /**
