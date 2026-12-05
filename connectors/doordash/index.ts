@@ -418,7 +418,7 @@ export async function collectAllStreams(
 				stateStream: "orders",
 				requiredKeys: [],
 				hydratedKeys: [],
-				considered: ordersConsidered,
+				considered: ordersConsidered + invalidMembers,
 				covered: ordersCovered,
 			}),
 		);

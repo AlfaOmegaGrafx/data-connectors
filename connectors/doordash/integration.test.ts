@@ -366,6 +366,35 @@ test("collectAllStreams: unreadable initial capture with no orders retains not-o
 	);
 });
 
+test("collectAllStreams: malformed list members hold order coverage partial", async () => {
+	const harness = makeRecordingEmit(validateRecord);
+	const malformedAndReadable = {
+		data: {
+			consumer: {
+				orders: [{ store: null }, makeOrderNode("readable-order")],
+			},
+		},
+	};
+	await collectAllStreams(
+		makeCtx(
+			harness,
+			["orders"],
+			capturePage([{ body: malformedAndReadable }, "none"]),
+		),
+		async () => undefined,
+	);
+
+	const coverage = harness.protocolMessages.find(
+		(message) =>
+			message.type === "DETAIL_COVERAGE" && message.stream === "orders",
+	);
+	assert.ok(coverage, "orders emits a self-coverage message");
+	assert.equal(coverage.type, "DETAIL_COVERAGE");
+	if (coverage.type !== "DETAIL_COVERAGE") return;
+	assert.equal(coverage.considered, 2);
+	assert.equal(coverage.covered, 1);
+});
+
 // ─── collectAllStreams: scope filtering + RECORD/split behavior ─────────
 
 /**
