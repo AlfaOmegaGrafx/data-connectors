@@ -1001,6 +1001,15 @@
 		}
 	},
 	{
+		"file": "whoop.json",
+		"manifest": {
+			"connector_key": "whoop",
+			"reason_display_messages": {
+				"whoop_history_unreadable": "WHOOP history could not be read completely. The next run will try again."
+			}
+		}
+	},
+	{
 		"file": "whoop_browser.json",
 		"manifest": {
 			"connector_key": "whoop-browser",
