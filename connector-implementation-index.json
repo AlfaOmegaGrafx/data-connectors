@@ -8840,7 +8840,7 @@
 				},
 				"connector_key": "discord-browser",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/discord-browser",
-				"version": "0.1.29",
+				"version": "0.1.30",
 				"display_name": "Discord (Browser Sign-In)",
 				"brand": {
 					"icon": "icon.svg",
@@ -9519,7 +9519,7 @@
 				},
 				"connector_key": "facebook",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/facebook",
-				"version": "0.1.21",
+				"version": "0.1.22",
 				"display_name": "Facebook",
 				"brand": {
 					"icon": "icon.svg",
@@ -26518,7 +26518,7 @@
 				},
 				"connector_key": "spotify",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/spotify",
-				"version": "0.1.67",
+				"version": "0.1.68",
 				"display_name": "Spotify",
 				"brand": {
 					"icon": "icon.svg",
@@ -28757,7 +28757,7 @@
 				},
 				"connector_key": "uber",
 				"manifest_uri": "https://registry.pdpp.dev/connectors/uber",
-				"version": "1.0.40",
+				"version": "1.0.41",
 				"display_name": "Uber",
 				"brand": {
 					"icon": "icon.svg",
