@@ -231,7 +231,7 @@
 				"discord_client_request_not_seen": "The Discord app didn't make a request of its own in time, so nothing could be read safely. Nothing was collected. Discord may have changed its site; please report this if it keeps happening.",
 				"discord_run_limit_reached": "This run reached its safety limit of about 1,000 messages and 25 servers. Everything collected is saved; the next run reads the range again from your newest message and the host skips what it already has.",
 				"discord_servers_skipped": "Some of your servers couldn't be searched this time, usually because search is switched off there or Discord's search index wasn't ready. Everything else was collected normally.",
-				"discord_source_unreadable": "Discord answered in a form this connector doesn't recognise, so nothing more was read. Discord may have changed its site; please report this rather than retrying.",
+				"discord_source_unreadable": "Some Discord data could not be read. If the problem persists, please report it.",
 				"discord_records_unreadable": "Some entries in Discord's answer couldn't be read and were skipped. Everything else was collected normally.",
 				"discord_collection_interrupted": "Discord stopped answering partway through, so some data is missing. What was collected is saved, and the next run reads the range again from your newest message."
 			}
@@ -299,7 +299,8 @@
 				"github_pinned_item_missing_identity": "We skipped a pinned repository whose identity was unavailable",
 				"pr_detail_fetch_failed": "We saved these pull requests but couldn't load every detail",
 				"pr_search_cap_truncated": "There were more results than the service will return, so the oldest couldn't be collected",
-				"starred_entry_missing_repo": "We skipped a starred entry whose repository was unavailable"
+				"starred_entry_missing_repo": "We skipped a starred entry whose repository was unavailable",
+				"stream_collection_failed": "We couldn’t read all of this GitHub data. Other available data was saved, and we’ll retry this part."
 			}
 		}
 	},
@@ -338,6 +339,7 @@
 		"manifest": {
 			"connector_key": "google-contacts",
 			"reason_display_messages": {
+				"contact_groups_fetch_incomplete": "We couldn’t read your contact groups. Your contacts can still be collected, and we’ll retry the groups.",
 				"older_pages_deferred_page_budget": "We stopped after reading a set number of pages of your contacts, so some contacts haven't been collected yet. Nothing was lost — the next run picks up where this one stopped"
 			}
 		}
@@ -670,7 +672,8 @@
 		"manifest": {
 			"connector_key": "oura",
 			"reason_display_messages": {
-				"older_pages_deferred_page_budget": "We stopped after reading a set number of pages of your Oura history, so some earlier days haven't been collected yet. Nothing was lost — the next run picks up where this one stopped"
+				"older_pages_deferred_page_budget": "We stopped after reading a set number of pages of your Oura history, so some earlier days haven't been collected yet. Nothing was lost — the next run picks up where this one stopped",
+				"stream_collection_failed": "We couldn’t read all of this Oura data. Other available data was saved, and we’ll retry this part."
 			}
 		}
 	},
@@ -1001,6 +1004,15 @@
 				"wholefoods_order_item_count_unverified": "Some Whole Foods orders were imported, but their item counts could not be checked against your order history",
 				"stream_collection_failed": "Observed Whole Foods records were imported, but the source did not prove the inventory complete. Retry to refresh.",
 				"wholefoods_nutrition_unread": "Some Whole Foods products' nutrition panels could not be read, so those products have no nutrition row. Retry to read them."
+			}
+		}
+	},
+	{
+		"file": "whoop.json",
+		"manifest": {
+			"connector_key": "whoop",
+			"reason_display_messages": {
+				"whoop_history_unreadable": "WHOOP history could not be read completely. The next run will try again."
 			}
 		}
 	},
